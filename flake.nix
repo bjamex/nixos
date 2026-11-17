@@ -55,7 +55,7 @@
     # nixpkgs; source-built from upstream's flake. Pinned to a release tag —
     # bump the tag, then `nix flake update lightcraft`.
     lightcraft = {
-      url = "github:storytold/lightcraft/v0.7.1";
+      url = "github:storytold/lightcraft/v0.21.1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

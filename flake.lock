@@ -3,17 +3,17 @@
     "craft-fonts": {
       "flake": false,
       "locked": {
-        "lastModified": 1791311399,
-        "narHash": "sha256-4E9OrthE5z39xFXpvpwn4Fn6RH3wX2sF56rZZejZT+I=",
+        "lastModified": 1792808533,
+        "narHash": "sha256-jZ3VBAJDofB6RvsS7GGV5lLT4xiShIjpz5XHBCD2oUc=",
         "owner": "storytold",
         "repo": "craft-fonts",
-        "rev": "8dcdacd5153e64560d109541a47d806f26f048c0",
+        "rev": "b076417b5880bd4154bd22f00695b1d28c6bea83",
         "type": "github"
       },
       "original": {
         "owner": "storytold",
         "repo": "craft-fonts",
-        "rev": "8dcdacd5153e64560d109541a47d806f26f048c0",
+        "rev": "b076417b5880bd4154bd22f00695b1d28c6bea83",
         "type": "github"
       }
     },
@@ -308,16 +308,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1791817988,
-        "narHash": "sha256-QJROx0tqJsehBJyknfzGLlvSPERax170ErB0PWdzOFI=",
+        "lastModified": 1794452105,
+        "narHash": "sha256-2iqJCmah1bEVCxQ1VeiPWuhuHcR6U6gj6BYYUu4EcsY=",
         "owner": "storytold",
         "repo": "lightcraft",
-        "rev": "701f78ea2e586d4748705f10fdf5c4181dc1fd49",
+        "rev": "361e3bc0c838ffe5e5cea515b1fe5b71951989c6",
         "type": "github"
       },
       "original": {
         "owner": "storytold",
-        "ref": "v0.7.1",
+        "ref": "v0.21.1",
         "repo": "lightcraft",
         "type": "github"
       }
