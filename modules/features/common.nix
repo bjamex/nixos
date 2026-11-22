@@ -52,18 +52,6 @@
             system = final.stdenv.hostPlatform.system;
             config.allowUnfree = true;
           };
-
-          # Opus 5.5 needs the client at >= 2.1.280; nixpkgs is on 2.1.278.
-          # Upstream ships a prebuilt binary, so this is just a version+hash
-          # bump. DROP THIS once nixpkgs passes 2.1.280 — check with
-          #   nix eval nixpkgs#claude-code.version
-          claude-code = prev.claude-code.overrideAttrs (_: rec {
-            version = "2.1.280";
-            src = prev.fetchurl {
-              url = "https://downloads.claude.ai/claude-code-releases/${version}/linux-x64/claude.zst";
-              hash = "sha256-J5EOKucE2PLoAkiX2P3x53EIB7r09pgsDjeXwFgxU4Q=";
-            };
-          });
         })
       ];
 
