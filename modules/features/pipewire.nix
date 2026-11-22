@@ -16,8 +16,27 @@
       environment.systemPackages = [
         pkgs.crosspipe
         pkgs.easyeffects
+        # Unofficial Galaxy Buds manager (ANC/ambient, EQ presets, battery).
+        pkgs.galaxy-buds-client
       ];
       security.rtkit.enable = true;
+
+      # Keep EasyEffects running in the background so its per-device autoload
+      # presets apply (e.g. a V-shaped EQ whenever the Buds4 Pro connect).
+      # Presets themselves live in ~/.local/share/easyeffects/, not here.
+      systemd.user.services.easyeffects = {
+        description = "EasyEffects (background service)";
+        wantedBy = [ "graphical-session.target" ];
+        partOf = [ "graphical-session.target" ];
+        after = [
+          "graphical-session.target"
+          "pipewire.service"
+        ];
+        serviceConfig = {
+          ExecStart = "${pkgs.easyeffects}/bin/easyeffects --service-mode --hide-window";
+          Restart = "on-failure";
+        };
+      };
 
       # Pin the USB DAC (headphones/mic) as the preferred default over the GPU's
       # HDMI audio. WirePlumber picks the highest priority.session node that is
