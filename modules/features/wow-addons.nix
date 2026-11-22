@@ -31,7 +31,9 @@
       # tag prefix there); with "pre" it takes betas too, never alphas.
       suites = [
         "ellesmereui|EllesmereGaming/EllesmereUI|v|^EllesmereUI-v[0-9.]+\\.zip$"
-        "polestar|fitzforge/polestar|v|^Polestar-[0-9.]+\\.zip$"
+        # Takes pre-releases: upstream flips fresh builds to pre-release while
+        # a hotfix is pending (0.4.2, 2026-11-21). Drop "|pre" for stable-only.
+        "polestar|fitzforge/polestar|v|^Polestar-[0-9.]+\\.zip$|pre"
         "spoken|rusty-key/spoken-wow|spoken/v|^Spoken-[0-9.]+\\.zip$"
         "spoken-quests-audio|rusty-key/spoken-wow|quests-audio/v|^SpokenQuestsAudioAll-[0-9.]+\\.zip$"
         # OpenMap tags Forever and retail builds side by side (v0.7.5-beta vs
@@ -70,6 +72,9 @@
         # Transmute (plus Mooncloth, Salt Shaker) cooldowns across every alt.
         # Picked over TransmuteTimer, whose TOC only lists Classic Era.
         "pctforever|curseforge:1728486||^ProfessionCooldownTrackerForever-[0-9.]+\\.zip$"
+        # Attunement chain tracker (Onyxia, UBRS, MC...); CurseForge-only, and
+        # one project ships every flavour, so the regex pins the Forever zips.
+        "attune|curseforge:414434||^Attune-Forever-v16001-[0-9]+\\.zip$"
       ];
 
       updater = pkgs.writeShellApplication {
