@@ -20,6 +20,7 @@
         self.nixosModules.insyncNotify # Insync 3.9.10 lost its own notifications
         self.nixosModules.airvpn
         self.nixosModules.tdarrNode # GPU transcode node for the Tdarr server on docker-prod-2
+        self.nixosModules.localLlm # Bonsai 2.5 27B via llama-server (Vulkan), started on demand
 
         # Games
         self.nixosModules.beammp # BeamNG.drive multiplayer launcher
