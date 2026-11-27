@@ -68,7 +68,12 @@
         networkmanager.dns = "systemd-resolved";
         firewall.enable = true;
       };
-      services.resolved.enable = true;
+      services.resolved = {
+        enable = true;
+        # LLMNR (UDP/TCP 5355) is Windows-style LAN name lookup nothing here
+        # uses, and a classic spoofing target on public Wi-Fi (void).
+        settings.Resolve.LLMNR = false;
+      };
       # Desktops are reachable in person + over Tailscale; no SSH daemon.
       services.openssh.enable = false;
 
