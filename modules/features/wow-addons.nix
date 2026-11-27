@@ -57,12 +57,23 @@
         "gathermate2|Nevcairiel/GatherMate2||^GatherMate2-[0-9.]+\\.zip$"
         # CurseForge/Wago only; one zip for every flavour (its TOC lists 16001).
         "auctionator|curseforge:6124||^Auctionator-[0-9]+\\.zip$"
+        # Crafting shopping lists, auction posting and sales history. Its zips
+        # are named <commit>-alpha but filed on CurseForge as releases.
+        "richsnobsah|curseforge:1809949||^RichSnobsAH-[0-9a-f]+-alpha\\.zip$"
+        # BiS upgrades per slot 1-60 with sources; ships one folder per class.
+        # Each class folder is 200-400 MB in memory, so keep only yours enabled.
+        "gearquest|curseforge:1698950||^GearQuestForever-v[0-9.]+\\.zip$"
         # Item sources and drop tables; CurseForge/Wago only (its GitHub repo
         # is just the issue tracker). Ships ItemTree, _Data and _Professions.
         "itemtree|curseforge:1711215||^ItemTree-v[0-9.]+-forever\\.zip$"
         # Cheapest-rep planner for Craftsman's Writs, Waylaid Crates and
         # Merchant's Favor (/writ).
         "inriwritmaster|curseforge:1799394||^InriWritMaster-v[0-9.]+-forever\\.zip$"
+        # Same job as InriWritMaster plus a guided route (/writs); both
+        # auto-accept and hand in writs, so keep only one enabled in game.
+        # Routing comes from Shortest Path Forever, a hard dependency.
+        "writpath|eekanti/WritPath|v|^WritPath-[0-9.]+\\.zip$"
+        "shortestpath-forever|cjber/shortest-path-forever|v|^ShortestPathForever-v[0-9.]+-forever\\.zip$"
         # Profession leveling guide priced from the AH, plus where every
         # recipe drops (Auctionator above is an optional price source).
         "craftersjournal|brunobasas/CraftersJournal|v|^CraftersJournal-v[0-9.]+-forever\\.zip$"
