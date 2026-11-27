@@ -11,6 +11,7 @@
         self.nixosModules.common # shared styx/void desktop foundation
         self.nixosModules.noctalia
         self.nixosModules.logiBattery # mouse battery % in the bar, via openlogi
+        self.nixosModules.budsBattery # earbud battery % in the bar, via BlueZ
         self.nixosModules.secureboot # inert until mySecureBoot.enable; see the module header
 
         # System
