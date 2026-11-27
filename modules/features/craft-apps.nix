@@ -110,8 +110,8 @@
         }
         {
           pname = "pdfcraft";
-          version = "0.4.0";
-          hash = "sha256-4hzn3kmRCsyPAypLkGFB2kKzkAI4P7nvM6nYbbvsBdY=";
+          version = "0.22.0";
+          hash = "sha256-dx9hsHqvjMF+c8sfk/vohSbyewqoL/MtBxDiw3X0kkg=";
         }
       ];
     };
