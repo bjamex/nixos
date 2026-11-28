@@ -30,6 +30,7 @@
         self.nixosModules.exiledExchange # PoE2 price checker
         self.nixosModules.scalpel # alternative PoE2 overlay/price checker
         self.nixosModules.wowAddons # daily WoW Forever addon updates from GitHub releases
+        self.nixosModules.wowSync # WoW addon settings synced with void (Syncthing)
 
         # Apps
         self.nixosModules.jdownloader # bootstraps upstream jar into ~/.local/share/jdownloader
