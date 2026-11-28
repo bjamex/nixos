@@ -1,9 +1,9 @@
 # WoW Forever addon auto-updater: a daily user timer that checks each addon
 # suite's GitHub releases (or CurseForge files, for addons only published
 # there) and swaps in anything newer. The Battle.net install
-# lives in Steam's Proton prefix for the non-Steam "Battle.net" shortcut, so
-# the AddOns path below is tied to that compatdata id — if the shortcut is
-# ever re-added, update `addonsDir`.
+# lives in Steam's Proton prefix for the non-Steam "Battle.net" shortcut, whose
+# compatdata id differs per machine (and changes if the shortcut is re-added),
+# so the updater looks for the one prefix that holds a Forever AddOns folder.
 #
 # Per suite it remembers the installed release tag and the exact folders that
 # release unpacked (~/.local/state/wow-addon-update/<suite>.{tag,folders}).
@@ -21,7 +21,8 @@
   flake.nixosModules.wowAddons =
     { pkgs, lib, ... }:
     let
-      addonsDir = "$HOME/.local/share/Steam/steamapps/compatdata/3506403809/pfx/drive_c/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns";
+      # A bash glob; `*` is the compatdata id.
+      addonsGlob = ''"$HOME"/.local/share/Steam/steamapps/compatdata/*/pfx/drive_c/"Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns"'';
 
       # suite | GitHub repo | release tag prefix | asset name regex [| pre].
       # spoken-wow publishes several products from one repo, hence the tag
@@ -100,13 +101,21 @@
           libnotify
         ];
         text = ''
-          addons="${addonsDir}"
           state="''${XDG_STATE_HOME:-$HOME/.local/state}/wow-addon-update"
 
-          if [ ! -d "$addons" ]; then
-            echo "No Forever AddOns folder at $addons, nothing to do"
+          shopt -s nullglob
+          found=(${addonsGlob})
+          shopt -u nullglob
+          if [ ''${#found[@]} -eq 0 ]; then
+            echo "No Forever AddOns folder in any Steam prefix, nothing to do"
             exit 0
           fi
+          if [ ''${#found[@]} -gt 1 ]; then
+            printf 'More than one Forever install, not guessing:\n'
+            printf '  %s\n' "''${found[@]}"
+            exit 1
+          fi
+          addons=''${found[0]}
           # --force: install anyway and /reload in game afterwards (WoW only
           # reads addon files at login/reload; brand-new folders still need
           # a full client restart to show up).
