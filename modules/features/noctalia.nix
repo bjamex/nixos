@@ -7,7 +7,12 @@
 { inputs, ... }:
 {
   flake.nixosModules.noctalia =
-    { pkgs, ... }:
+    {
+      config,
+      pkgs,
+      lib,
+      ...
+    }:
     {
       # Prebuilt binaries — avoid compiling the C++23 shell from source.
       nix.settings.extra-substituters = [ "https://noctalia.cachix.org" ];
@@ -165,9 +170,12 @@
               "media"
             ];
             center = [ "workspaces" ];
+            # The VPN button only where airvpn.nix provides vpn-toggle.
             end = [
               "mic_button"
-              "vpn_button"
+            ]
+            ++ lib.optional (config.networking.wg-quick.interfaces ? airvpn) "vpn_button"
+            ++ [
               "tailscale_button"
               "tray"
               "notifications"
