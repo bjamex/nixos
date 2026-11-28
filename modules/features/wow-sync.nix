@@ -19,8 +19,8 @@
 # ~/.local/share/wow-forever/Account/.stversions).
 #
 # Pairing: each machine's Syncthing makes its own device ID on first start.
-# Read it with `syncthing cli show system | jq -r .myID` (or the GUI at
-# http://127.0.0.1:8384), put it in `peers` below and rebuild both. A peer
+# Read it with `syncthing device-id --config ~/.config/syncthing` (or the GUI
+# at http://127.0.0.1:8384), put it in `peers` below and rebuild both. A peer
 # with no id yet is left out, so the folder just has no one to sync with.
 { ... }:
 {
