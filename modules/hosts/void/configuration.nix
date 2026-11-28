@@ -11,6 +11,7 @@
         self.nixosModules.noctalia
         self.nixosModules.budsBattery # earbud battery % in the bar, via BlueZ
         self.nixosModules.voxtype # hold Right Alt to dictate into any window (local Whisper)
+        self.nixosModules.remoteBuilder # offload builds to the Proxmox builder LXC
 
         # Games
         self.nixosModules.wowAddons # daily WoW Forever addon updates
