@@ -8,6 +8,13 @@
       imports = [
         self.nixosModules.voidHardware
         self.nixosModules.common # shared styx/void desktop foundation
+        self.nixosModules.noctalia
+        self.nixosModules.budsBattery # earbud battery % in the bar, via BlueZ
+        self.nixosModules.voxtype # hold Right Alt to dictate into any window (local Whisper)
+
+        # Games
+        self.nixosModules.wowAddons # daily WoW Forever addon updates
+        self.nixosModules.wowSync # WoW addon settings synced with styx (Syncthing)
       ];
 
       # --- Networking ---
@@ -31,11 +38,18 @@
 
       # --- Services ---
       services.upower.enable = true;
+      # Balanced / power-saver / performance, switchable from Noctalia.
+      services.power-profiles-daemon.enable = true;
 
       # --- Desktop ---
       myHyprland = {
         idleLock = false;
         autoSuspend = false; # suspend/resume doesn't survive cleanly on this hardware, forces relogin
+      };
+      # No Pause/Break on the laptop keyboard; small.en suits the Intel iGPU.
+      myVoxtype = {
+        key = "RIGHTALT";
+        model = "small";
       };
 
       # --- Packages (void-only; shared set lives in common.nix) ---
