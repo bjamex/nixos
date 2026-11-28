@@ -41,6 +41,10 @@
           # Not touched by any template — plain symlinks are fine.
           ".config/gtk-3.0/settings.ini".source = ./dotfiles/gtk-3.0/settings.ini;
           ".config/gtk-4.0/settings.ini".source = ./dotfiles/gtk-4.0/settings.ini;
+
+          # Global Claude Code instructions: check the cross-machine handoff
+          # repo at session start. Read-only, so edit it here and rebuild.
+          ".claude/CLAUDE.md".source = ./dotfiles/claude/CLAUDE.md;
         };
       };
     };
