@@ -43,8 +43,9 @@
           ".config/gtk-4.0/settings.ini".source = ./dotfiles/gtk-4.0/settings.ini;
 
           # Global Claude Code instructions: check the cross-machine handoff
-          # repo at session start. Read-only, so edit it here and rebuild.
-          ".claude/CLAUDE.md".source = ./dotfiles/claude/CLAUDE.md;
+          # repo at session start. Read-only, so edit it here and rebuild. (Not
+          # named CLAUDE.md: .gitignore drops those, and flakes only see tracked files.)
+          ".claude/CLAUDE.md".source = ./dotfiles/claude/global-instructions.md;
         };
       };
     };
