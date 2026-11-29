@@ -19,7 +19,7 @@
 # ~/.local/share/wow-forever/Account/.stversions).
 #
 # Pairing: each machine's Syncthing makes its own device ID on first start.
-# Read it with `syncthing device-id --config ~/.config/syncthing` (or the GUI
+# Read it with `syncthing device-id --home ~/.config/syncthing` (or the GUI
 # at http://127.0.0.1:8384), put it in `peers` below and rebuild both. A peer
 # with no id yet is left out, so the folder just has no one to sync with.
 { ... }:
@@ -38,17 +38,15 @@
       # hostName -> Syncthing device ID and Tailscale address.
       peers = {
         styx = {
-          id = null;
+          id = "WKITWZB-F5YSYI2-HXU7WEM-PQJIX33-LCR7PZB-LPWXTYW-SMAW5GA-JFMZNQO";
           ip = "100.85.129.64";
         };
         void = {
-          id = null;
+          id = "BUDSOEU-UMR5EGB-YP2P5O4-R4TKKWD-GXBMHOE-62AW4J4-UNKNJQF-WIXZNAI";
           ip = "100.87.37.122";
         };
       };
-      others = lib.filterAttrs (
-        name: p: name != config.networking.hostName && p.id != null
-      ) peers;
+      others = lib.filterAttrs (name: p: name != config.networking.hostName && p.id != null) peers;
 
       link = pkgs.writeShellApplication {
         name = "wow-sync-link";
