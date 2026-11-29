@@ -3,7 +3,7 @@
 { self, ... }:
 {
   flake.nixosModules.voidConfiguration =
-    { pkgs, ... }:
+    { pkgs, lib, ... }:
     {
       imports = [
         self.nixosModules.voidHardware
@@ -20,6 +20,26 @@
 
       # --- Networking ---
       networking.hostName = "void";
+
+      # --- SSH ---
+      # From styx over Tailscale: `ssh void` (Tailscale name void-1). common.nix
+      # turns sshd off on desktops; void runs it, but port 22 opens on
+      # tailscale0 alone, never on whatever Wi-Fi the laptop joins. Key-only,
+      # styx's key.
+      services.openssh = {
+        enable = lib.mkForce true;
+        openFirewall = false;
+        settings = {
+          PasswordAuthentication = false;
+          KbdInteractiveAuthentication = false;
+          PermitRootLogin = "no";
+          AllowUsers = [ "swin" ];
+        };
+      };
+      networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 22 ];
+      users.users.swin.openssh.authorizedKeys.keys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFCBT9pNsK0DAVEl6tmTDQiPEwLzIJHhhB763Os+R9Vs swin@styx"
+      ];
 
       # --- Locale & Time ---
       i18n.extraLocaleSettings = {
