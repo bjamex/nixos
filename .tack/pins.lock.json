@@ -1,0 +1,154 @@
+{
+  "$declared": {
+    "disko": "github:nix-community/disko",
+    "flake-parts": "github:hercules-ci/flake-parts",
+    "helium": "github:amaanq/helium-flake",
+    "herdr": "github:ogulcancelik/herdr",
+    "hjem": "github:feel-co/hjem",
+    "import-tree": "github:vic/import-tree",
+    "lanzaboote": "github:nix-community/lanzaboote",
+    "lightcraft": "github:storytold/lightcraft",
+    "lix-module": "https://git.lix.systems/lix-project/nixos-module/archive/main.tar.gz",
+    "nix-gaming": "github:fufexan/nix-gaming",
+    "nixpkgs": "github:nixos/nixpkgs/nixos-unstable",
+    "nixpkgs-pinned": "github:nixos/nixpkgs/nixos-unstable",
+    "noctalia": "github:noctalia-dev/noctalia",
+    "solidcraft": "github:tangency-labs/solidcraft",
+    "tack": "github:manic-systems/tack"
+  },
+  "disko": {
+    "type": "github",
+    "owner": "nix-community",
+    "repo": "disko",
+    "rev": "cedd626e11b635470fa6f9fdb8ad79b0075dd7f9",
+    "narHash": "sha256-3hSJlv8mUVnZPMWK2+CM7a9O+nR6Z4mCh27NfLCmTPc=",
+    "lastModified": 1792526520,
+    "public": true
+  },
+  "flake-parts": {
+    "type": "github",
+    "owner": "hercules-ci",
+    "repo": "flake-parts",
+    "rev": "024633cd702b10285db5cb19b40ad48d2399ba60",
+    "narHash": "sha256-zTwuwezD0w3hpga6a6P8emidzAZFyWqlNeRBlpWOOl8=",
+    "lastModified": 1790898470,
+    "public": true
+  },
+  "helium": {
+    "type": "github",
+    "owner": "amaanq",
+    "repo": "helium-flake",
+    "rev": "01339298dd9165e961a6975e35364eb49fe929e8",
+    "narHash": "sha256-jVx5cGTxU862QnrWyQrz1nkc4NHF81ZRpicjQ9JEX4o=",
+    "lastModified": 1793407847,
+    "public": true
+  },
+  "herdr": {
+    "type": "github",
+    "owner": "ogulcancelik",
+    "repo": "herdr",
+    "rev": "ee5bfb5041bb3e4a49d591c72308aae3c81ecdde",
+    "narHash": "sha256-0B58jR/v1vxbK7cwoq++SnOCsED0sHDkgqVMvsrjezE=",
+    "lastModified": 1793278609,
+    "public": true
+  },
+  "hjem": {
+    "type": "github",
+    "owner": "feel-co",
+    "repo": "hjem",
+    "rev": "8408642aa3035135fa6d70269dc93e0814e2a4f6",
+    "narHash": "sha256-hmlUXxCk6On7Hrop/TyS3//dgI2BLvaN4TEsOq1ma+Y=",
+    "lastModified": 1793333241,
+    "public": true
+  },
+  "import-tree": {
+    "type": "github",
+    "owner": "vic",
+    "repo": "import-tree",
+    "rev": "eb1b52eaecc57f7c136d07ae8a93e724dfecac46",
+    "narHash": "sha256-ljEMTXP/rH0tOvDzc9gzwww6KcHRPRnEHzd9lK48V7s=",
+    "lastModified": 1788467110,
+    "public": true
+  },
+  "lanzaboote": {
+    "type": "github",
+    "owner": "nix-community",
+    "repo": "lanzaboote",
+    "rev": "7c9a54a7f87b4539ddbd8bda09a8a5f5f9361aa9",
+    "narHash": "sha256-hqijVSEETttmo8Okql9/LG0Ua34hdciKW1a5zzlj8mU=",
+    "lastModified": 1782141370,
+    "public": true
+  },
+  "lightcraft": {
+    "type": "github",
+    "owner": "storytold",
+    "repo": "lightcraft",
+    "rev": "361e3bc0c838ffe5e5cea515b1fe5b71951989c6",
+    "narHash": "sha256-2iqJCmah1bEVCxQ1VeiPWuhuHcR6U6gj6BYYUu4EcsY=",
+    "lastModified": 1794452105,
+    "public": true
+  },
+  "lix-module": {
+    "type": "tarball",
+    "url": "https://git.lix.systems/api/v1/repos/lix-project/nixos-module/archive/9311ca94aac0ff3378ab4eea887284d11de94158.tar.gz?rev=9311ca94aac0ff3378ab4eea887284d11de94158",
+    "narHash": "sha256-7KBL8PF28zweSpAAb62Dxo1oznqGUiXLu4807aAFw4s=",
+    "lastModified": 1795824872
+  },
+  "nix-gaming": {
+    "type": "github",
+    "owner": "fufexan",
+    "repo": "nix-gaming",
+    "rev": "09d13e94d65c23d321e0bc915262088510517cf8",
+    "narHash": "sha256-HdLDbipKYcWh4n8orz0LSgqIPIHoMbTRo659XwUmDMc=",
+    "lastModified": 1793422527,
+    "public": true
+  },
+  "nixpkgs": {
+    "type": "github",
+    "owner": "nixos",
+    "repo": "nixpkgs",
+    "rev": "1c89083e451e891152365b799595cf7790a43325",
+    "narHash": "sha256-Y1CiZ4SoBUjLQyQM/pY+rS2dXD3CHLPstF0lmOc73D4=",
+    "lastModified": 1793341285,
+    "public": true
+  },
+  "nixpkgs-pinned": {
+    "type": "github",
+    "owner": "nixos",
+    "repo": "nixpkgs",
+    "rev": "b12141ef619e0a9c1c84dc8c684040326f27cdcc",
+    "narHash": "sha256-ZSK0NL4a1BwVbbTBoSnWgbJy9HeZFXLYQizjb2DPF24=",
+    "lastModified": 1776548001,
+    "public": true
+  },
+  "noctalia": {
+    "type": "github",
+    "owner": "noctalia-dev",
+    "repo": "noctalia",
+    "rev": "9255475f440782e95109d5865527c64fb8788321",
+    "narHash": "sha256-tN1jCM+qRJWcoWVlaRtOQgVd4xZ+dWbHIQ881ImtgOo=",
+    "lastModified": 1793421634,
+    "public": true
+  },
+  "solidcraft": {
+    "type": "github",
+    "owner": "tangency-labs",
+    "repo": "solidcraft",
+    "rev": "e8ce12ef78fe76281a04b7242a9ce059ff7d5067",
+    "narHash": "sha256-Y21eszk5TuK8JBSH55AccEpAhRtafAj8hCsUrIA0hT4=",
+    "lastModified": 1795117925,
+    "public": true
+  },
+  "tack": {
+    "type": "github",
+    "owner": "manic-systems",
+    "repo": "tack",
+    "rev": "393ed432b3321a44a87e8a588552b51d5dad8f6e",
+    "narHash": "sha256-CUECELH3ty3Imlmbt88IC+ZkUxHPyd3FHuN9WWG4P+c=",
+    "lastModified": 1795730888,
+    "archive": null,
+    "public": true,
+    "tag": "v2.0.0",
+    "version": "2.0.0"
+  }
+}

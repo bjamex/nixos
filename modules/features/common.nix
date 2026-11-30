@@ -145,6 +145,9 @@
         claude-code
         nh
         bruno
+        # Pins this repo's inputs (.tack/pins.toml). From its own pin, built
+        # against our nixpkgs: nixpkgs' tack (1.0.1) predates tags and freeze.
+        (callPackage "${inputs.tack}/nix/package.nix" { })
 
         # Terminal & System
         btop

@@ -3,10 +3,11 @@
 # `lightcraft` (the GUI) and `lightcraft-cli` (headless renderer + MCP server).
 #
 # Not in nixpkgs — pulled from the upstream flake (inputs.lightcraft), pinned to
-# a release tag in flake.nix. It's a Rust source build with no binary cache, so
-# the first rebuild compiles it. doCheck is off: upstream's package runs the
+# a release tag (tack follows its tags, .tack/pins.toml). It's a Rust source
+# build with no binary cache, so the first rebuild compiles it. doCheck is off:
+# upstream's package runs the
 # whole workspace test suite single-threaded, which only slows the rebuild.
-# To update: bump the tag in flake.nix, then `nix flake update lightcraft`.
+# To update: `tack update lightcraft` moves it to the newest release.
 #
 # Upstream's package.nix now fetches the craft-libs git dependency itself
 # (allowBuiltinFetchGit) and wraps dbus into LD_LIBRARY_PATH for rfd's portal

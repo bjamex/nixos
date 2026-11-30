@@ -1,0 +1,88 @@
+# styx's inputs (all three hosts), pinned by tack: https://docs.manic.systems/tack
+# The lock is pins.lock.json; flake.nix imports this directory.
+#
+#   tack look                                     what an update would change
+#   GH_TOKEN=$(gh auth token) tack update [pin]   update all, or one pin
+#   tack undo                                     back out the last update
+#
+# look and update need a GitHub token, or they hit GitHub's API rate limit.
+# `nix flake update` no longer does anything here.
+
+[inputs.nixpkgs]
+url = "github:nixos/nixpkgs/nixos-unstable"
+
+# A second nixpkgs (pkgs.stable in common.nix) for packages unstable breaks.
+# Frozen: `tack update` leaves it alone; `tack update nixpkgs-pinned` moves it
+# to the newest unstable and freezes it there.
+[inputs.nixpkgs-pinned]
+url = "github:nixos/nixpkgs/nixos-unstable"
+frozen = "b12141ef619e0a9c1c84dc8c684040326f27cdcc"
+
+[inputs.flake-parts]
+url = "github:hercules-ci/flake-parts"
+
+[inputs.import-tree]
+url = "github:vic/import-tree"
+
+# main, not stable: stable sits at the 2.92-era module while lixFromNixpkgs
+# ships Lix 2.95.x, which the older module warns about on every eval.
+[inputs.lix-module]
+url = "https://git.lix.systems/lix-project/nixos-module/archive/main.tar.gz"
+follows = { nixpkgs = "nixpkgs" }
+
+[inputs.disko]
+url = "github:nix-community/disko"
+follows = { nixpkgs = "nixpkgs" }
+
+[inputs.noctalia]
+url = "github:noctalia-dev/noctalia"
+follows = { nixpkgs = "nixpkgs" }
+
+[inputs.nix-gaming]
+url = "github:fufexan/nix-gaming"
+follows = { nixpkgs = "nixpkgs" }
+
+[inputs.helium]
+url = "github:amaanq/helium-flake"
+follows = { nixpkgs = "nixpkgs" }
+
+# Secure Boot: signed unified kernel images so NixOS still boots once the
+# firmware enforces Secure Boot for Windows. See features/secureboot.nix.
+# Follows release tags.
+[inputs.lanzaboote]
+url = "github:nix-community/lanzaboote"
+tag = "v{version}"
+follows = { nixpkgs = "nixpkgs" }
+
+[inputs.hjem]
+url = "github:feel-co/hjem"
+follows = { nixpkgs = "nixpkgs" }
+
+# Terminal multiplexer purpose-built for AI coding agents (Claude Code,
+# Codex, …) — real PTY panes, persistent SSH-attachable sessions. Not in
+# nixpkgs; source-built (Rust + zig), so the first build compiles it.
+[inputs.herdr]
+url = "github:ogulcancelik/herdr"
+follows = { nixpkgs = "nixpkgs" }
+
+# Raw developer + photo library (a clean-room Lightroom in Rust). Not in
+# nixpkgs; source-built from upstream's flake. Follows release tags.
+[inputs.lightcraft]
+url = "github:storytold/lightcraft"
+tag = "v{version}"
+follows = { nixpkgs = "nixpkgs" }
+
+# Parametric 3D CAD in Rust. Not in nixpkgs; source-built from upstream's
+# flake. Follows release tags.
+[inputs.solidcraft]
+url = "github:tangency-labs/solidcraft"
+tag = "v{version}"
+follows = { nixpkgs = "nixpkgs" }
+
+# tack itself, installed on the desktops by common.nix and built against our
+# nixpkgs. Only the source is fetched; nixpkgs' tack is 1.0.1, which has no
+# tags or freeze.
+[inputs.tack]
+url = "github:manic-systems/tack"
+type = "fetch"
+tag = "v{version}"

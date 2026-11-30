@@ -3,11 +3,11 @@
 # and `solidcraft-cli` (headless + MCP server).
 #
 # Not in nixpkgs — pulled from the upstream flake (inputs.solidcraft), pinned to
-# a release tag in flake.nix, same as lightcraft.nix. Unlike LightCraft's,
-# upstream's package already disables tests and wraps dbus/wayland/X11/Vulkan
+# a release tag (tack follows its tags), same as lightcraft.nix. Unlike
+# LightCraft's, upstream's package already disables tests and wraps dbus/wayland/X11/Vulkan
 # onto LD_LIBRARY_PATH, so it's used as-is. Rust source build with no binary
 # cache, so the first rebuild compiles it.
-# To update: bump the tag in flake.nix, then `nix flake update solidcraft`. If
+# To update: `tack update solidcraft` moves it to the newest release. If
 # a bump adds a git dependency to Cargo.lock, the build fails on a missing
 # outputHash — override cargoDeps the way lightcraft.nix does.
 #
