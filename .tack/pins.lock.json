@@ -1,6 +1,8 @@
 {
   "$declared": {
+    "awakened-poe-trade": "github:SnosMe/awakened-poe-trade",
     "disko": "github:nix-community/disko",
+    "exiled-exchange-2": "github:Kvan7/Exiled-Exchange-2",
     "flake-parts": "github:hercules-ci/flake-parts",
     "helium": "github:amaanq/helium-flake",
     "herdr": "github:ogulcancelik/herdr",
@@ -16,6 +18,21 @@
     "solidcraft": "github:tangency-labs/solidcraft",
     "tack": "github:manic-systems/tack"
   },
+  "awakened-poe-trade": {
+    "type": "github",
+    "owner": "SnosMe",
+    "repo": "awakened-poe-trade",
+    "rev": "b9a1b9c1ed11e69cdde96de7fce9eb39ec94dbef",
+    "narHash": "sha256-GLKLyngbbiCvNmRE2VWvyid+gDKdNDeCfmoldSobUDs=",
+    "lastModified": 1796032813,
+    "archive": {
+      "hash": "sha256-Cf2ZCjyzbfWRse4FK+GX+o3HqEBmMEk0MfE0MtyawmU=",
+      "outHash": "sha256-YCoshKre4bIwwMcsxOIV6QcW2b3crRjBCiju1HBFZxg="
+    },
+    "public": true,
+    "tag": "v3.30.103",
+    "version": "3.30.103"
+  },
   "disko": {
     "type": "github",
     "owner": "nix-community",
@@ -24,6 +41,21 @@
     "narHash": "sha256-D95UsazXHYGv3cCKoiKAdkWttY+IewbtrCy1IB/b7rQ=",
     "lastModified": 1796026689,
     "public": true
+  },
+  "exiled-exchange-2": {
+    "type": "github",
+    "owner": "Kvan7",
+    "repo": "Exiled-Exchange-2",
+    "rev": "cca30662bf31eaf38bd711e2ec1a6b899a06c40e",
+    "narHash": "sha256-yGP9u4lidmzKJgryW1oS5ooZ2OUdtZ5afy9RtAEUQZI=",
+    "lastModified": 1788727894,
+    "archive": {
+      "hash": "sha256-tAZn4PHlGpeQdY/zXI/xrc9vreDAZA2VbnxG4NsFmoU=",
+      "outHash": "sha256-OM2fl5dzlDyPEf49kblkPcETh5gLIjAoRn6H48ITQ0w="
+    },
+    "public": true,
+    "tag": "v0.16.3",
+    "version": "0.16.3"
   },
   "flake-parts": {
     "type": "github",

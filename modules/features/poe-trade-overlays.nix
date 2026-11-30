@@ -7,31 +7,21 @@
 # ("XkbGetKeyboard failed to locate a valid keyboard") and the price-check
 # hotkeys barely register. Building from source lets uiohook-napi link against
 # the system X11 libs via the wrapper's LD_LIBRARY_PATH, and we force-pin
-# uiohook-napi 1.5.5: the upstream locks pin 1.5.4, whose XkbGetKeyboard call
-# is rejected by current XWayland; 1.5.5 drops that call.
+# uiohook-napi 1.5.5: 1.5.4's XkbGetKeyboard call is rejected by current
+# XWayland; 1.5.5 drops it. APT's own lock has 1.5.5 since 3.29.108, EE2's
+# (0.16.3) still has 1.5.4.
 #
-# To update either app to a new version:
-# 1. nix run nixpkgs#nix-prefetch-github -- <owner> <repo> --rev <tag/commit>
-# 2. Update rev, hash, version in that app's block below
-# 3. Set its outputHash to `inputs.nixpkgs.lib.fakeHash` — NOT bare
-#    `lib.fakeHash`. These fields are set at the mkModule call site, which sits
-#    in this file's top-level `{ inputs, ... }:` scope where `lib` is not
-#    bound (it only exists inside mkModule's inner module function), so the bare
-#    form is an undefined-variable eval error.
-# 4. nixos-rebuild build --flake .#styx
-# 5. Copy the "got: sha256-..." from the error into outputHash
-# 6. Build again
-{ inputs, ... }: # inputs is only for the fakeHash step above
+# Sources are tack pins following release tags (.tack/pins.toml), so
+# `tack update` brings new releases. The npm dependencies come from each app's
+# package-lock.json through importNpmLock, which checks every package against
+# the lock's own integrity hash: no outputHash to refresh when nixpkgs moves
+# Node or npm, or when an app releases.
+{ inputs, ... }:
 let
   mkModule =
     {
       pname,
-      version,
-      owner,
-      repo,
-      rev,
-      srcHash,
-      outputHash,
+      pin,
       desktopName,
       comment,
       wmClass,
@@ -41,68 +31,99 @@ let
     { pkgs, lib, ... }:
     let
       electron = pkgs.electron_43; # 42.x went EOL/insecure 2026-11, 41.x 2026-09
+      src = inputs.${pin};
+      inherit (inputs._meta.${pin}) version;
 
-      src = pkgs.fetchFromGitHub {
-        inherit owner repo rev;
-        hash = srcHash;
+      # --- npm dependencies ---
+      # electron's own install script downloads a binary; the wrapper below
+      # runs nixpkgs' electron instead.
+      env.ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
+      nodeModules =
+        args:
+        pkgs.importNpmLock.buildNodeModules (
+          {
+            inherit (pkgs) nodejs;
+          }
+          // args
+        );
+
+      # The renderer installs with its dependencies' scripts (vue-demi picks
+      # its Vue build in one), as `npm ci` did.
+      rendererModules = nodeModules {
+        npmRoot = "${src}/renderer";
+        derivationArgs = { inherit env; };
       };
+
+      # main installs without scripts: they are native-module builds and
+      # downloads whose results ship prebuilt (uiohook-napi,
+      # electron-overlay-window) or aren't used (electron).
+      uiohook = {
+        version = "1.5.5";
+        resolved = "https://registry.npmjs.org/uiohook-napi/-/uiohook-napi-1.5.5.tgz";
+        integrity = "sha512-oSlTdnECw2GBfsJPTbBQBeE4v/EXP0EZmX6BJq5nzH/JgFaBE8JpFwEA/kLhiEP7HxQw28FViWiYgdIZzWuuJQ==";
+        dependencies."node-gyp-build" = "^4.8.4";
+      };
+      mainPackage = lib.recursiveUpdate (lib.importJSON "${src}/main/package.json") {
+        dependencies."uiohook-napi" = uiohook.version;
+      };
+      mainLock = lib.recursiveUpdate (lib.importJSON "${src}/main/package-lock.json") {
+        packages."".dependencies."uiohook-napi" = uiohook.version;
+        packages."node_modules/uiohook-napi" = uiohook;
+      };
+      mainModules =
+        extra:
+        nodeModules {
+          package = mainPackage;
+          packageLock = mainLock;
+          derivationArgs = {
+            inherit env;
+            npmRebuildFlags = "--ignore-scripts";
+          }
+          // extra;
+        };
 
       builtApp = pkgs.stdenv.mkDerivation {
         pname = "${pname}-built";
         inherit version src;
 
-        nativeBuildInputs = with pkgs; [
-          nodejs
-          cacert
-          jq
-        ];
-
-        outputHashAlgo = "sha256";
-        outputHashMode = "recursive";
-        inherit outputHash;
-
-        # Pure download content: don't let fixupPhase shrink RPATHs of the
-        # prebuilt *.node binaries, which would bake /nix/store refs into the
-        # FOD (forbidden). Runtime libs come from the wrapper's LD_LIBRARY_PATH.
-        dontFixup = true;
+        nativeBuildInputs = [ pkgs.nodejs ];
 
         buildPhase = ''
+          runHook preBuild
           export HOME=$TMPDIR
-          export npm_config_cache=$TMPDIR/.npm
+
+          cp -r ${rendererModules}/node_modules renderer/
+          chmod -R u+w renderer/node_modules
           cd renderer
-          npm ci
-          patchShebangs node_modules
           # APT 3.29.108 folded this into `vite build` (a vite plugin) and
           # dropped the script; EE2 still has it as a separate step.
           npm run make-index-files --if-present
           npm run build
           cd ..
-          # Force uiohook-napi 1.5.5 (see file header). Drop main's lock so
-          # the new pin resolves on install.
-          jq '.dependencies."uiohook-napi" = "1.5.5" | .overrides."uiohook-napi" = "1.5.5"' \
-            main/package.json > main/package.json.tmp
-          mv main/package.json.tmp main/package.json
-          rm -f main/package-lock.json
+
+          cp -r ${mainModules { }}/node_modules main/
+          chmod -R u+w main/node_modules
+          echo "${electron}/bin/electron" > main/node_modules/electron/path.txt
           cd main
-          npm install --ignore-scripts
-          patchShebangs node_modules
-          echo "${electron}/bin/electron" > node_modules/electron/path.txt
           npm run build
           cd ..
+          runHook postBuild
         '';
 
         installPhase = ''
+          runHook preInstall
           mkdir -p $out
-          cp main/dist/main.js $out/
-          cp main/dist/vision.js $out/
+          cp main/dist/main.js main/dist/vision.js $out/
           cp -r renderer/dist $out/renderer
-          cd main
-          rm -rf node_modules
-          npm install --omit=dev --ignore-scripts
-          cp -r node_modules $out/node_modules
+          cp -r ${mainModules { npmInstallFlags = "--omit=dev"; }}/node_modules $out/node_modules
+          chmod -R u+w $out/node_modules
           rm -rf $out/node_modules/.bin
-          cd ..
+          runHook postInstall
         '';
+
+        # The prebuilt *.node binaries find their libraries through the
+        # wrapper's LD_LIBRARY_PATH, as before.
+        dontFixup = true;
       };
 
       app = pkgs.stdenv.mkDerivation {
@@ -176,12 +197,7 @@ in
 {
   flake.nixosModules.awakenedPoeTrade = mkModule {
     pname = "awakened-poe-trade";
-    version = "3.29.108";
-    owner = "SnosMe";
-    repo = "awakened-poe-trade";
-    rev = "543423aba68db81d965f42bfbe7af47bf435fe13";
-    srcHash = "sha256-RvKCJztsk6wWimSLUbRe9Q+BzhZMSNFbB/a28vtZ7N0=";
-    outputHash = "sha256-5WIutNnt59fdtgyRCm3/2l3K2LntNl9cD/m1zo9Ncvc="; # built for 3.29.108 on the 2026-11-29 nixpkgs
+    pin = "awakened-poe-trade";
     desktopName = "Awakened PoE Trade";
     comment = "Path of Exile trading macro";
     wmClass = "awakened-poe-trade";
@@ -190,12 +206,7 @@ in
 
   flake.nixosModules.exiledExchange = mkModule {
     pname = "exiled-exchange-2";
-    version = "0.16.3";
-    owner = "Kvan7";
-    repo = "Exiled-Exchange-2";
-    rev = "v0.16.3";
-    srcHash = "sha256-yGP9u4lidmzKJgryW1oS5ooZ2OUdtZ5afy9RtAEUQZI=";
-    outputHash = "sha256-i1VIpRJQJpD1mWfPHO6+aKsEbsF/WOIHTYF236T8oBs="; # rebuilt for 0.16.3 on the 2026-11-29 nixpkgs
+    pin = "exiled-exchange-2";
     desktopName = "Exiled Exchange 2";
     comment = "Path of Exile 2 trading macro";
     wmClass = "Exiled Exchange 2";

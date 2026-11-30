@@ -87,3 +87,16 @@ follows = { nixpkgs = "nixpkgs" }
 url = "github:manic-systems/tack"
 type = "fetch"
 tag = "v{version}"
+
+# Sources of the two PoE trade overlays (features/poe-trade-overlays.nix).
+# Pinned here rather than with fetchFromGitHub so their npm lockfiles can be
+# read at eval time (importNpmLock) and new releases need no hand-copied hash.
+[inputs.awakened-poe-trade]
+url = "github:SnosMe/awakened-poe-trade"
+type = "fetch"
+tag = "v{version}"
+
+[inputs.exiled-exchange-2]
+url = "github:Kvan7/Exiled-Exchange-2"
+type = "fetch"
+tag = "v{version}"
