@@ -40,7 +40,7 @@ let
     }:
     { pkgs, lib, ... }:
     let
-      electron = pkgs.electron_42; # was electron_41; 41.x went EOL/insecure 2026-09
+      electron = pkgs.electron_43; # 42.x went EOL/insecure 2026-11, 41.x 2026-09
 
       src = pkgs.fetchFromGitHub {
         inherit owner repo rev;
@@ -181,7 +181,7 @@ in
     repo = "awakened-poe-trade";
     rev = "543423aba68db81d965f42bfbe7af47bf435fe13";
     srcHash = "sha256-RvKCJztsk6wWimSLUbRe9Q+BzhZMSNFbB/a28vtZ7N0=";
-    outputHash = "sha256-318AC5894rzDA3t+L9+uOqfdDwMNC1n//H/uoFUwHhA="; # built for 3.29.108 on the 2026-10-27 nixpkgs
+    outputHash = "sha256-5WIutNnt59fdtgyRCm3/2l3K2LntNl9cD/m1zo9Ncvc="; # built for 3.29.108 on the 2026-11-29 nixpkgs
     desktopName = "Awakened PoE Trade";
     comment = "Path of Exile trading macro";
     wmClass = "awakened-poe-trade";
@@ -195,7 +195,7 @@ in
     repo = "Exiled-Exchange-2";
     rev = "v0.16.3";
     srcHash = "sha256-yGP9u4lidmzKJgryW1oS5ooZ2OUdtZ5afy9RtAEUQZI=";
-    outputHash = "sha256-mnTEoiC2YlfgelCTt2JDK5q2jnonuwUxHjaZ/gm40do="; # rebuilt for 0.16.3 on the 2026-10-27 nixpkgs
+    outputHash = "sha256-i1VIpRJQJpD1mWfPHO6+aKsEbsF/WOIHTYF236T8oBs="; # rebuilt for 0.16.3 on the 2026-11-29 nixpkgs
     desktopName = "Exiled Exchange 2";
     comment = "Path of Exile 2 trading macro";
     wmClass = "Exiled Exchange 2";

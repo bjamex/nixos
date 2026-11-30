@@ -86,7 +86,8 @@
         # :lang docker
         dockerfile-language-server
         docker-compose-language-service
-        hadolint
+        # hadolint: off while its Haskell deps (language-docker, spdx) fail to
+        # build on nixpkgs 2026-11-29. Re-add once `nix build nixpkgs#hadolint` works.
 
         rust-analyzer # :lang rust
 
