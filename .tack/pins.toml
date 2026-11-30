@@ -2,10 +2,11 @@
 # The lock is pins.lock.json; flake.nix imports this directory.
 #
 #   tack look                                     what an update would change
-#   GH_TOKEN=$(gh auth token) tack update [pin]   update all, or one pin
+#   tack update [pin]                             update all, or one pin
 #   tack undo                                     back out the last update
 #
-# look and update need a GitHub token, or they hit GitHub's API rate limit.
+# look and update call GitHub's API; the desktops' tack wrapper (common.nix)
+# borrows gh's login for it. Elsewhere, set GH_TOKEN or it hits the rate limit.
 # `nix flake update` no longer does anything here.
 
 [inputs.nixpkgs]
