@@ -147,7 +147,17 @@
         bruno
         # Pins this repo's inputs (.tack/pins.toml). From its own pin, built
         # against our nixpkgs: nixpkgs' tack (1.0.1) predates tags and freeze.
-        (callPackage "${inputs.tack}/nix/package.nix" { })
+        # Wrapped to borrow gh's login when GH_TOKEN isn't set: look and update
+        # call GitHub's API, which allows 60 requests an hour without a token
+        # (shared by every host behind the home IP) and 5000 with one.
+        (symlinkJoin {
+          name = "tack";
+          paths = [ (callPackage "${inputs.tack}/nix/package.nix" { }) ];
+          nativeBuildInputs = [ makeWrapper ];
+          postBuild = ''
+            wrapProgram $out/bin/tack --run 'if [ -z "''${GH_TOKEN-}" ] && t=$(${lib.getExe gh} auth token 2>/dev/null); then export GH_TOKEN=$t; fi'
+          '';
+        })
 
         # Terminal & System
         btop
