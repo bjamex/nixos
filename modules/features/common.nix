@@ -43,18 +43,6 @@
         self.nixosModules.craftApps # the rest of the ArtCraft suite
       ];
 
-      # --- Nix ---
-      nixpkgs.overlays = [
-        (final: prev: {
-          # pkgs.stable pinned escape hatch for packages unstable breaks
-          # (currently lutris — see gaming.nix).
-          stable = import inputs.nixpkgs-pinned {
-            system = final.stdenv.hostPlatform.system;
-            config.allowUnfree = true;
-          };
-        })
-      ];
-
       # --- Boot ---
       boot = {
         loader.systemd-boot.enable = true;

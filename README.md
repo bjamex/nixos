@@ -41,6 +41,5 @@ git commit -am "chore: update pins"
 
 - `tack undo` backs out the last update (then rebuild).
 - lanzaboote, lightcraft, solidcraft, tack and the two PoE trade overlays follow release tags, so `tack update` moves them to the newest release.
-- `nixpkgs-pinned` is frozen; only `tack update nixpkgs-pinned` moves it.
 - look and update call GitHub's API. On the desktops, the `tack` wrapper (features/common.nix) borrows `gh`'s login for it; elsewhere set `GH_TOKEN` or you get 60 requests an hour.
 - `nix flake update` does nothing here.

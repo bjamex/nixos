@@ -12,13 +12,6 @@
 [inputs.nixpkgs]
 url = "github:nixos/nixpkgs/nixos-unstable"
 
-# A second nixpkgs (pkgs.stable in common.nix) for packages unstable breaks.
-# Frozen: `tack update` leaves it alone; `tack update nixpkgs-pinned` moves it
-# to the newest unstable and freezes it there.
-[inputs.nixpkgs-pinned]
-url = "github:nixos/nixpkgs/nixos-unstable"
-frozen = "b12141ef619e0a9c1c84dc8c684040326f27cdcc"
-
 [inputs.flake-parts]
 url = "github:hercules-ci/flake-parts"
 

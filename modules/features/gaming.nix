@@ -95,7 +95,7 @@
       };
 
       environment.systemPackages = with pkgs; [
-        stable.lutris
+        lutris
         steam-run
         dxvk
         mangohud

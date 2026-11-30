@@ -13,7 +13,6 @@
     "lix-module": "https://git.lix.systems/lix-project/nixos-module/archive/main.tar.gz",
     "nix-gaming": "github:fufexan/nix-gaming",
     "nixpkgs": "github:nixos/nixpkgs/nixos-unstable",
-    "nixpkgs-pinned": "github:nixos/nixpkgs/nixos-unstable",
     "noctalia": "github:noctalia-dev/noctalia",
     "solidcraft": "github:tangency-labs/solidcraft",
     "tack": "github:manic-systems/tack"
@@ -146,15 +145,6 @@
     "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
     "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
     "lastModified": 1795911899,
-    "public": true
-  },
-  "nixpkgs-pinned": {
-    "type": "github",
-    "owner": "nixos",
-    "repo": "nixpkgs",
-    "rev": "b12141ef619e0a9c1c84dc8c684040326f27cdcc",
-    "narHash": "sha256-ZSK0NL4a1BwVbbTBoSnWgbJy9HeZFXLYQizjb2DPF24=",
-    "lastModified": 1776548001,
     "public": true
   },
   "noctalia": {
