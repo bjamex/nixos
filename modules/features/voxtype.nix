@@ -103,32 +103,32 @@
       };
 
       config = {
-      environment.systemPackages = [ voxtype ];
+        environment.systemPackages = [ voxtype ];
 
-      # input: the evdev hotkey reads /dev/input. dotool needs /dev/uinput;
-      # swin already gets a seat ACL on it today (via another udev rule), but
-      # that's incidental; the group makes it explicit.
-      hardware.uinput.enable = true;
-      users.users.swin.extraGroups = [
-        "input"
-        "uinput"
-      ];
+        # input: the evdev hotkey reads /dev/input. dotool needs /dev/uinput;
+        # swin already gets a seat ACL on it today (via another udev rule), but
+        # that's incidental; the group makes it explicit.
+        hardware.uinput.enable = true;
+        users.users.swin.extraGroups = [
+          "input"
+          "uinput"
+        ];
 
-      hjem.users.swin.files.".config/voxtype/config.toml".source =
-        (pkgs.formats.toml { }).generate "voxtype-config.toml"
-          settings;
+        hjem.users.swin.files.".config/voxtype/config.toml".source =
+          (pkgs.formats.toml { }).generate "voxtype-config.toml"
+            settings;
 
-      systemd.user.services.voxtype = {
-        description = "voxtype push-to-talk dictation";
-        wantedBy = [ "graphical-session.target" ];
-        partOf = [ "graphical-session.target" ];
-        after = [ "graphical-session.target" ];
-        serviceConfig = {
-          ExecStart = "${lib.getExe voxtype} daemon";
-          Restart = "on-failure";
-          RestartSec = 5;
+        systemd.user.services.voxtype = {
+          description = "voxtype push-to-talk dictation";
+          wantedBy = [ "graphical-session.target" ];
+          partOf = [ "graphical-session.target" ];
+          after = [ "graphical-session.target" ];
+          serviceConfig = {
+            ExecStart = "${lib.getExe voxtype} daemon";
+            Restart = "on-failure";
+            RestartSec = 5;
+          };
         };
-      };
       };
     };
 }

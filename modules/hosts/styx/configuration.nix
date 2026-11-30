@@ -151,7 +151,7 @@
         solaar
 
         # Terminal & System
-        nvtopPackages.amd
+        nvtop
 
         # Internet & Communication
         mcp-nixos

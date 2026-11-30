@@ -1,5 +1,7 @@
-# Audio: PipeWire (ALSA, PulseAudio and JACK compat), plus the WirePlumber
-# rules that pin the USB DAC as default and keep the XM4 buds stable.
+# Audio: PipeWire (ALSA and PulseAudio compat), plus the WirePlumber rules
+# that pin the USB DAC as default and keep the XM4 buds stable. No JACK compat:
+# nothing installed uses it, and nixpkgs deprecated jack.enable (it sets
+# LD_LIBRARY_PATH globally); run a JACK app through `pw-jack` instead.
 { ... }:
 {
   flake.nixosModules.pipewire =
@@ -10,7 +12,6 @@
         alsa.enable = true;
         alsa.support32Bit = true;
         pulse.enable = true;
-        jack.enable = true;
       };
 
       environment.systemPackages = [

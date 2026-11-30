@@ -76,6 +76,11 @@
             "/mnt/data/transcode_cache:/temp"
           ];
           extraOptions = [ "--device=/dev/dri:/dev/dri" ];
+          # Not journald: Docker logs a container's stderr at error priority,
+          # and the node writes its progress bars there (~1000 lines a boot),
+          # burying real errors in `journalctl -p err`. `docker logs tdarr-node`
+          # still has them.
+          log-driver = "local";
         };
       };
 

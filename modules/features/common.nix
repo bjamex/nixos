@@ -56,6 +56,9 @@
         networkmanager.dns = "systemd-resolved";
         firewall.enable = true;
       };
+      # Boot otherwise waits ~5.6s for a connection that nothing on a desktop
+      # needs at boot (the SMB share is an automount; containers reconnect).
+      systemd.services.NetworkManager-wait-online.enable = false;
       services.resolved = {
         enable = true;
         # LLMNR (UDP/TCP 5355) is Windows-style LAN name lookup nothing here
