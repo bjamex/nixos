@@ -16,8 +16,8 @@
       caddyWithCloudflare = pkgs.caddy.withPlugins {
         plugins = [ "github.com/caddy-dns/cloudflare@v0.2.4" ];
         # Go-modules vendor hash; changes whenever nixpkgs bumps caddy/Go — refresh
-        # from the build's "got:" on a hash mismatch (last: 2026-10-21, caddy 2.11.4).
-        hash = "sha256-dQvk6ezY6TQ1J7PjhCXnThF/SqVgPwBO8/RXzHCY+js=";
+        # from the build's "got:" on a hash mismatch (last: 2026-11-30, caddy 2.11.9).
+        hash = "sha256-rpvV/CHi6aqTqJbMtoSDuOUIENkhOdXwbOiXtOkJEmw=";
       };
     in
     {
