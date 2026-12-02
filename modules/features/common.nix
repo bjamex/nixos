@@ -50,6 +50,11 @@
         kernelPackages = pkgs.linuxPackages_latest;
       };
 
+      # --- Memory ---
+      # Compressed swap in RAM (zstd, up to half of RAM, used only as needed),
+      # ahead of the disk swap partition, which stays as the overflow.
+      zramSwap.enable = true;
+
       # --- Networking ---
       networking = {
         networkmanager.enable = true;

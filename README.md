@@ -10,7 +10,7 @@ Personal + home server NixOS configuration for `styx` (desktop), `void` (laptop)
   pins.lock.json     # Locked revisions, written by `tack update`
   default.nix        # tack's generated resolver, imported by flake.nix
 modules/
-  hosts/styx/        # Desktop (AMD Ryzen + RX 9070 XT, dual 2560×1440@144)
+  hosts/styx/        # Desktop (Intel i7-12700KF + RX 9070 XT, 2560×1440@144)
   hosts/void/        # Laptop (Intel, LUKS encryption)
   hosts/hades/        # Home server (Dell OptiPlex 7080, headless) — see docs/hades-roadmap.md
   features/          # Feature modules imported by each host
