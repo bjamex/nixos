@@ -21,6 +21,8 @@
         self.nixosModules.insyncNotify # Insync 3.9.10 lost its own notifications
         self.nixosModules.airvpn
         self.nixosModules.tdarrNode # GPU transcode node for the Tdarr server on docker-prod-2
+        self.nixosModules.hevcGuard # weekly check of recent encodes for the old VAAPI bugs
+        self.nixosModules.pinUpdate # weekly tack update + build of every host, on a branch
         self.nixosModules.localLlm # Bonsai 2.5 27B via llama-server (Vulkan), started on demand
         self.nixosModules.voxtype # hold Pause/Break to dictate into any window (local Whisper)
 

@@ -21,6 +21,7 @@
         self.nixosModules.fonts
         self.nixosModules.pipewire
         self.nixosModules.fileManager
+        self.nixosModules.diskAlert # notify when a local disk passes 90%
 
         # Terminal & editor
         self.nixosModules.kitty
@@ -139,7 +140,6 @@
         git
         gh
         claude-code
-        nh
         bruno
         # Pins this repo's inputs (.tack/pins.toml). From its own pin, built
         # against our nixpkgs: nixpkgs' tack (1.0.1) predates tags and freeze.

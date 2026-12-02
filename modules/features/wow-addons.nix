@@ -11,11 +11,12 @@
 # that renames or drops folders (Polestar 0.3.0 did) leaves nothing stale and
 # no other addon is touched. Delete a suite's .tag file to force a reinstall.
 #
-# If WoW is running it exits 75 and Restart= retries every 30 min until the
-# game is closed, so files never change under a live client. Logs:
+# If WoW is running it waits for the game to close and installs then, so
+# files never change under a live client. Logs:
 # `journalctl --user -u wow-addon-update`; run now with
 # `systemctl --user start wow-addon-update`, or `wow-addon-update --force`
-# to install while playing and /reload after.
+# to install while playing: the notification then says whether /reload is
+# enough or, when a release added folders, WoW needs a full restart.
 { ... }:
 {
   flake.nixosModules.wowAddons =
@@ -119,9 +120,16 @@
           # --force: install anyway and /reload in game afterwards (WoW only
           # reads addon files at login/reload; brand-new folders still need
           # a full client restart to show up).
-          if [ "''${1:-}" != "--force" ] && pgrep -fi 'Wow\.exe' >/dev/null; then
-            echo "WoW is running; retrying later"
-            exit 75
+          live=false
+          if pgrep -fi 'Wow\.exe' >/dev/null; then
+            if [ "''${1:-}" = "--force" ]; then
+              live=true
+            else
+              echo "WoW is running; waiting for it to close"
+              while pgrep -fi 'Wow\.exe' >/dev/null; do sleep 60; done
+              # Let the client finish writing SavedVariables on exit.
+              sleep 30
+            fi
           fi
 
           # (No compgen: writeShellApplication's non-interactive bash lacks it.)
@@ -137,6 +145,9 @@
           tmp=$(mktemp -d "$state/tmp.XXXXXX")
           trap 'rm -rf "$tmp"' EXIT
           updated=()
+          # Folders a release added: a running client only discovers addon
+          # folders at startup, so these need a restart rather than /reload.
+          added=()
           # A network or unpack failure skips just that suite (its installed
           # folders are only touched after a clean download), and the run then
           # exits non-zero so Restart= tries again in 30 min.
@@ -251,6 +262,7 @@
             : >"$work/folders"
             for d in "$work/x"/*; do
               name=$(basename "$d")
+              grep -qsxF "$name" "$state/$suite.folders" || added+=("$name")
               rm -rf "''${addons:?}/$name"
               mv "$d" "$addons/$name"
               echo "$name" >>"$work/folders"
@@ -263,7 +275,17 @@
 
           if [ ''${#updated[@]} -gt 0 ]; then
             printf -v body '%s\n' "''${updated[@]}"
-            notify-send -a "WoW addons" "WoW addons updated" "$body" || true
+            if [ "$live" = false ]; then
+              notify-send -a "WoW addons" "WoW addons updated" "$body" || true
+            elif [ ''${#added[@]} -gt 0 ]; then
+              printf -v new '%s\n' "''${added[@]}"
+              notify-send -u critical -a "WoW addons" "Restart WoW to load the update" \
+                "$body
+          New folders (/reload won't find them, quit and relaunch):
+          $new" || true
+            else
+              notify-send -a "WoW addons" "WoW addons updated: /reload to load" "$body" || true
+            fi
           fi
           if [ ''${#failed[@]} -gt 0 ]; then
             echo "Failed this run: ''${failed[*]}"
@@ -280,9 +302,11 @@
         serviceConfig = {
           Type = "oneshot";
           ExecStart = lib.getExe updater;
-          # 75 = WoW running (or a network hiccup): try again in 30 min.
+          # A failed download or API call: try again in 30 min.
           Restart = "on-failure";
           RestartSec = "30min";
+          # Waiting for WoW to close can take all evening.
+          TimeoutStartSec = "infinity";
         };
       };
 
