@@ -123,9 +123,12 @@
             echo
             echo "## Units logging errors, last 24h (counts only)"
             echo
+            # Containers on the journald log driver are left out: Docker logs
+            # all of a container's stderr at error priority, so a chatty one
+            # (ntfy's minutely "INFO Server stats") drowns the real errors.
             local errs
-            errs=$(journalctl -q -p err --since -24h -o json --output-fields=_SYSTEMD_UNIT,_SYSTEMD_USER_UNIT,SYSLOG_IDENTIFIER 2>/dev/null |
-              jq -r '._SYSTEMD_USER_UNIT // ._SYSTEMD_UNIT // .SYSLOG_IDENTIFIER // "unknown"' |
+            errs=$(journalctl -q -p err --since -24h -o json --output-fields=_SYSTEMD_UNIT,_SYSTEMD_USER_UNIT,SYSLOG_IDENTIFIER,CONTAINER_NAME 2>/dev/null |
+              jq -r 'select(.CONTAINER_NAME == null) | ._SYSTEMD_USER_UNIT // ._SYSTEMD_UNIT // .SYSLOG_IDENTIFIER // "unknown"' |
               sort | uniq -c | sort -rn | head -10 | awk '{printf "- %s: %s\n", $2, $1}' || true)
             echo "''${errs:-- none}"
           }

@@ -17,6 +17,11 @@
         "x-systemd.automount"
         "x-systemd.idle-timeout=60"
         "x-systemd.requires=network-online.target"
+        # Off the LAN every access is a failed mount, and something always
+        # asks: gvfsd-recent re-checks a recently opened NAS file every 10s.
+        # Give up after 5s instead of CIFS's own ~10s, so a file dialog or
+        # `ls /mnt` that brushes the automount doesn't hang as long.
+        "x-systemd.mount-timeout=5s"
       ];
     };
   };

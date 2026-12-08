@@ -49,11 +49,15 @@
           builders-use-substitutes = true;
 
           # Ahead of cache.nixos.org (priority 40). Away from home the first
-          # lookup times out and Nix skips the cache for a while; fallback
-          # builds anything a broken cache can't deliver.
+          # lookup times out and Nix skips the cache for 60s; fallback builds
+          # anything a broken cache can't deliver. Each attempt is capped at 3s
+          # and there are 3 of them (default 5 x 5s), so an unreachable builder
+          # costs a rebuild ~10s up front rather than ~30s. download-attempts is
+          # global, but 3 still rides out a dropped connection to a real cache.
           extra-substituters = [ "http://${builder}:5000?priority=30" ];
           extra-trusted-public-keys = [ "builder-cache-1:Zc5l+TA/fJRMbj/WRuI/ARN7cW6thqJF10l1nlgsUJI=" ];
-          connect-timeout = 5;
+          connect-timeout = 3;
+          download-attempts = 3;
           fallback = true;
 
           post-build-hook = queueHook;
@@ -63,6 +67,13 @@
         hostNames = [ builder ];
         publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILksde8DJVyvqTTQKeozIW51GzeC+COPIyaHZiQr6IQD";
       };
+      # nix-daemon reaches the builder with the system ssh_config. Without a
+      # timeout, every remote build off the LAN waits out a TCP connect before
+      # falling back to building here.
+      programs.ssh.extraConfig = ''
+        Host ${builder}
+          ConnectTimeout 3
+      '';
 
       # --- Push local builds ---
       systemd.tmpfiles.rules = [ "d ${queueDir} 0700 root root -" ];
