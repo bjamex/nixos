@@ -17,6 +17,10 @@
 # `systemctl --user start wow-addon-update`, or `wow-addon-update --force`
 # to install while playing: the notification then says whether /reload is
 # enough or, when a release added folders, WoW needs a full restart.
+#
+# Addons of our own live in ./wow-addons/<Name>/ and are copied in on each run
+# whenever the installed copy differs (CarrotClock: carrot on mount, plus a
+# tally of the riding time it saved; /carrot).
 { ... }:
 {
   flake.nixosModules.wowAddons =
@@ -62,6 +66,13 @@
         # Crafting shopping lists, auction posting and sales history. Its zips
         # are named <commit>-alpha but filed on CurseForge as releases.
         "richsnobsah|curseforge:1809949||^RichSnobsAH-[0-9a-f]+-alpha\\.zip$"
+        # AH trading terminal: price charts, deals, crafting profit (/goon).
+        # Ships GoonbergTerminal plus GoonbergShare.
+        "goonberg-terminal|gusnino123/goonberg|v|^GoonbergTerminal-[0-9.]+\\.zip$"
+        # Its daily US/EU price seed, one load-on-demand folder per market
+        # (Terminal loads only yours). From CurseForge, not GitHub: GitHub
+        # re-uploads it under a fixed "data" tag, so the tag never changes.
+        "goonberg-data|curseforge:1844986||^GoonbergData-[0-9.]+\\.zip$"
         # BiS upgrades per slot 1-60 with sources; ships one folder per class.
         # Each class folder is 200-400 MB in memory, so keep only yours enabled.
         "gearquest|curseforge:1698950||^GearQuestForever-v[0-9.]+\\.zip$"
@@ -95,6 +106,7 @@
         runtimeInputs = with pkgs; [
           coreutils
           curl
+          diffutils
           gnugrep
           jq
           unzip
@@ -271,6 +283,19 @@
             echo "$tag" >"$state/$suite.tag"
             rm -rf "$work"
             updated+=("$suite ''${tag##*/}")
+          done
+
+          # Our own addons: the repo copy wins whenever it differs. (Their
+          # SavedVariables live under WTF/, so nothing of the player's is lost.)
+          for src in ${./wow-addons}/*/; do
+            name=$(basename "$src")
+            if ! diff -rq "$src" "$addons/$name" >/dev/null 2>&1; then
+              [ -d "$addons/$name" ] || added+=("$name")
+              rm -rf "''${addons:?}/$name"
+              cp -r "$src" "$addons/$name"
+              chmod -R u+w "$addons/$name"
+              updated+=("$name (ours)")
+            fi
           done
 
           if [ ''${#updated[@]} -gt 0 ]; then

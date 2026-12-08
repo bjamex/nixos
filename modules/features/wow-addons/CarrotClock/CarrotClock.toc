@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: CarrotClock
+## Notes: Wears Carrot on a Stick while you ride and times how much it saves you. /carrot
+## Author: swin
+## Version: 1.1.0
+## IconTexture: 134010
+## SavedVariables: CarrotClockDB
+## SavedVariablesPerCharacter: CarrotClockChar
+
+CarrotClock.lua
