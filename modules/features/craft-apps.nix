@@ -1,11 +1,21 @@
 # The ArtCraft "Crafting Apps" (github.com/storytold) — clean-room, pure-Rust
-# takes on the Adobe suite: PhotoCraft (Photoshop), VectorCraft (Illustrator),
-# FilmCraft (Premiere Pro), EffectCraft (After Effects), DesignCraft (InDesign)
-# and PDFCraft (Acrobat). LightCraft (Lightroom) is in lightcraft.nix — it's the
-# only one with a flake, so it's source-built from that instead.
+# takes on the Adobe and Office suites: PhotoCraft (Photoshop), VectorCraft
+# (Illustrator), FilmCraft (Premiere Pro), EffectCraft (After Effects),
+# DesignCraft (InDesign), PDFCraft (Acrobat), CadCraft (AutoCAD), WordCraft
+# (Word), GridCraft (Excel) and DeckCraft (PowerPoint). LightCraft (Lightroom)
+# is in lightcraft.nix — it's the only one with a flake, so it's source-built
+# from that instead.
 #
-# None of these are in nixpkgs or ship a flake, so each is unpacked from its
-# GitHub release AppImage. Not run through appimageTools.wrapType2: the binaries
+# Each app comes from one source only, whichever is newer: two copies of the
+# same app in systemPackages collide in the system profile and one silently
+# wins. As of 2026-12-08 nixpkgs carries most of the suite, ahead of the
+# AppImages pinned here for PhotoCraft/VectorCraft/FilmCraft; PDFCraft's
+# AppImage is still ahead of nixpkgs, and EffectCraft/DesignCraft aren't in
+# nixpkgs. When nixpkgs catches up on an AppImage one, move it to the nixpkgs
+# list.
+#
+# The AppImage ones are unpacked from their GitHub release AppImage. Not run
+# through appimageTools.wrapType2: the binaries
 # only link libc/libm/libgcc_s and dlopen() the windowing/GPU libs, so it's
 # autoPatchelf + an LD_LIBRARY_PATH wrapper — the same thing upstream's own
 # LightCraft package.nix does. That skips the bwrap FHS env, and skips the
@@ -82,37 +92,35 @@
         };
     in
     {
-      environment.systemPackages = map mkCraftApp [
-        {
-          pname = "photocraft";
-          version = "0.5.0";
-          hash = "sha256-9U2GOAcFO738/6DWJO9+SdP9QTEMe7Ht5IU29pkp0i8=";
-        }
-        {
-          pname = "vectorcraft";
-          version = "0.7.0";
-          hash = "sha256-9pKPmt9COtChRev+OxQqldPSb1ULBSScIBIUVwH5i2A=";
-        }
-        {
-          pname = "filmcraft";
-          version = "0.4.0";
-          hash = "sha256-2EEN6nsrBk7eHq2H3YlLyjU3pN/aGkQpcViEn1a6LUw=";
-        }
-        {
-          pname = "effectcraft";
-          version = "0.6.0";
-          hash = "sha256-jzUuTv4BuOV25ICLljH2igjv/fBdkinCbGoFYcH74Lg=";
-        }
-        {
-          pname = "designcraft";
-          version = "0.4.0";
-          hash = "sha256-v9J/WeCn6bjUD8ZKpgtv3ZEmmYdiMib3Wa/U18vGT74=";
-        }
-        {
-          pname = "pdfcraft";
-          version = "0.22.0";
-          hash = "sha256-dx9hsHqvjMF+c8sfk/vohSbyewqoL/MtBxDiw3X0kkg=";
-        }
-      ];
+      # --- From nixpkgs ---
+      environment.systemPackages =
+        (with pkgs; [
+          photocraft
+          vectorcraft
+          filmcraft
+          cadcraft
+          wordcraft
+          gridcraft
+          deckcraft
+        ])
+
+        # --- From release AppImages (not in nixpkgs, or nixpkgs behind) ---
+        ++ map mkCraftApp [
+          {
+            pname = "effectcraft";
+            version = "0.6.0";
+            hash = "sha256-jzUuTv4BuOV25ICLljH2igjv/fBdkinCbGoFYcH74Lg=";
+          }
+          {
+            pname = "designcraft";
+            version = "0.4.0";
+            hash = "sha256-v9J/WeCn6bjUD8ZKpgtv3ZEmmYdiMib3Wa/U18vGT74=";
+          }
+          {
+            pname = "pdfcraft";
+            version = "0.22.0";
+            hash = "sha256-dx9hsHqvjMF+c8sfk/vohSbyewqoL/MtBxDiw3X0kkg=";
+          }
+        ];
     };
 }
