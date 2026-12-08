@@ -1,10 +1,16 @@
-# File management: Nautilus/Nemo, gvfs mounts, and the MIME
+# File management: Luciole (Noctalia's Wayland file manager, the default since
+# 2026-12-08) with Nautilus/Nemo kept as fallbacks, gvfs mounts, and the MIME
 # plumbing that opens Google Drive stub files (.gdoc/.gdsheet) in the browser.
-{ ... }:
+# Luciole is not in nixpkgs: it is source-built from the upstream flake pinned
+# in .tack/pins.toml (inputs.luciole, release tags), so `tack update luciole`
+# moves it.
+{ inputs, ... }:
 {
   flake.nixosModules.fileManager =
     { pkgs, lib, ... }:
     let
+      luciole = inputs.luciole.packages.${pkgs.stdenv.hostPlatform.system}.default;
+
       googleDriveMimeTypes = pkgs.stdenv.mkDerivation {
         name = "google-drive-mime-types";
         dontUnpack = true;
@@ -104,6 +110,10 @@
     {
       services.gvfs.enable = true;
 
+      # Luciole's org.freedesktop.FileManager1 service, so "Show in folder"
+      # from other apps opens Luciole rather than Nautilus.
+      services.dbus.packages = [ luciole ];
+
       programs.dconf.enable = true;
       programs.dconf.profiles.user.databases = [
         {
@@ -160,7 +170,8 @@
       };
 
       environment.systemPackages = with pkgs; [
-        nautilus # default file manager again as of 2026-07-09 (crashes appear fixed)
+        luciole # default file manager since 2026-12-08
+        nautilus # fallback (and insync-nautilus's host)
         nemo-with-extensions
         nemo-fileroller
         file-roller
@@ -187,7 +198,7 @@
       '';
 
       xdg.mime.defaultApplications = {
-        "inode/directory" = "org.gnome.Nautilus.desktop";
+        "inode/directory" = "dev.noctalia.luciole.desktop";
         "application/zip" = "org.gnome.FileRoller.desktop";
         "application/vnd.rar" = "org.gnome.FileRoller.desktop";
         "application/x-7z-compressed" = "org.gnome.FileRoller.desktop";

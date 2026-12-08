@@ -11,6 +11,7 @@
     "lanzaboote": "github:nix-community/lanzaboote",
     "lightcraft": "github:storytold/lightcraft",
     "lix-module": "https://git.lix.systems/lix-project/nixos-module/archive/main.tar.gz",
+    "luciole": "github:noctalia-dev/luciole",
     "nix-gaming": "github:fufexan/nix-gaming",
     "nixpkgs": "github:nixos/nixpkgs/nixos-unstable",
     "noctalia": "github:noctalia-dev/noctalia",
@@ -128,6 +129,17 @@
     "url": "https://git.lix.systems/api/v1/repos/lix-project/nixos-module/archive/9311ca94aac0ff3378ab4eea887284d11de94158.tar.gz?rev=9311ca94aac0ff3378ab4eea887284d11de94158",
     "narHash": "sha256-7KBL8PF28zweSpAAb62Dxo1oznqGUiXLu4807aAFw4s=",
     "lastModified": 1795824872
+  },
+  "luciole": {
+    "type": "github",
+    "owner": "noctalia-dev",
+    "repo": "luciole",
+    "rev": "785dcadc9e39d3f1b8aaad7866c1285a4be66460",
+    "narHash": "sha256-RG+wFLJzWI58MYYsb4v0D716NYIXMO8vHc/CYX0OqV0=",
+    "lastModified": 1796336507,
+    "public": true,
+    "tag": "v1.0.0",
+    "version": "1.0.0"
   },
   "nix-gaming": {
     "type": "github",

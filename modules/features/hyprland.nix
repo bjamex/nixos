@@ -562,7 +562,7 @@
             hl.bind(mod .. " + N",            hl.dsp.exec_cmd("kitty nvim"))
             hl.bind(mod .. " + W",            hl.dsp.window.close())
             hl.bind(mod .. " + Space",        hl.dsp.exec_cmd("noctalia msg panel-toggle launcher"))
-            hl.bind(mod .. " + SHIFT + F",    hl.dsp.exec_cmd("nautilus"))
+            hl.bind(mod .. " + SHIFT + F",    hl.dsp.exec_cmd("luciole"))
             hl.bind(mod .. " + B",            hl.dsp.exec_cmd("helium"))
             hl.bind(mod .. " + E",            hl.dsp.exec_cmd("${thunderbirdFocusOrOpen}"))
             hl.bind(mod .. " + D",            hl.dsp.exec_cmd("flatpak run com.discordapp.Discord"))

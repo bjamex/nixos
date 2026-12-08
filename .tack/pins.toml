@@ -73,6 +73,13 @@ url = "github:tangency-labs/solidcraft"
 tag = "v{version}"
 follows = { nixpkgs = "nixpkgs" }
 
+# Luciole, Noctalia's native Wayland file manager (features/fileManager.nix).
+# Not in nixpkgs; source-built from upstream's flake. Follows release tags.
+[inputs.luciole]
+url = "github:noctalia-dev/luciole"
+tag = "v{version}"
+follows = { nixpkgs = "nixpkgs" }
+
 # tack itself, installed on the desktops by common.nix and built against our
 # nixpkgs. Only the source is fetched; nixpkgs' tack is 1.0.1, which has no
 # tags or freeze.
