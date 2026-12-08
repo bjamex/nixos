@@ -10,6 +10,7 @@
         self.nixosModules.hadesDisk
         self.nixosModules.nixCore # nix daemon policy (shared with the desktops)
         self.nixosModules.caDistrust # leaked-CA root blocklist (shared with the desktops)
+        self.nixosModules.healthReport # daily status/hades.md in the handoff repo
         self.nixosModules.tailscale
         self.nixosModules.secretspec # secrets wiring for migrated services
         self.nixosModules.caddy # reverse proxy for *.swinlab.net (tailnet-only)

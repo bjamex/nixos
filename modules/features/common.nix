@@ -22,6 +22,7 @@
         self.nixosModules.pipewire
         self.nixosModules.fileManager
         self.nixosModules.diskAlert # notify when a local disk passes 90%
+        self.nixosModules.healthReport # daily status/<host>.md in the handoff repo
 
         # Terminal & editor
         self.nixosModules.kitty
