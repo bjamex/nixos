@@ -21,7 +21,7 @@
 { self, ... }:
 {
   flake.nixosModules.builderConfiguration =
-    { modulesPath, ... }:
+    { modulesPath, lib, ... }:
     {
       imports = [
         (modulesPath + "/virtualisation/proxmox-lxc.nix")
@@ -40,12 +40,30 @@
 
       # --- Nix ---
       # styx's nix-daemon connects as root, which is trusted by default.
-      # Outputs get copied back to styx, so this store is only a cache: GC as
-      # soon as it runs low rather than waiting for nixCore's weekly run.
+      # This store doubles as the LAN binary cache for styx and void (below),
+      # so it should hold on to outputs: GC only when free space runs low,
+      # and drop nixCore's weekly nh clean, which wiped everything unrooted
+      # (i.e. every build) each week.
       nix.settings = {
         min-free = 20 * 1024 * 1024 * 1024;
         max-free = 60 * 1024 * 1024 * 1024;
       };
+      programs.nh.clean.enable = lib.mkForce false;
+
+      # --- Binary cache ---
+      # Harmonia serves this store over HTTP so styx and void substitute
+      # anything either of them (or this builder) already built; see
+      # remote-builder.nix for the client side and the push of local builds.
+      # The key was made once on the container (not committed):
+      #   nix-store --generate-binary-cache-key builder-cache-1 \
+      #     /var/lib/secrets/harmonia.secret /var/lib/secrets/harmonia.pub
+      # LAN only: the builder isn't on Tailscale.
+      services.harmonia.cache = {
+        enable = true;
+        signKeyPaths = [ "/var/lib/secrets/harmonia.secret" ];
+        settings.bind = "[::]:5000";
+      };
+      networking.firewall.allowedTCPPorts = [ 5000 ];
 
       # --- SSH ---
       services.openssh.settings = {

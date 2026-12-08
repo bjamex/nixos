@@ -1,21 +1,40 @@
 # Offload Nix builds to the Proxmox builder LXC (modules/hosts/builder,
-# 32 cores / 48 GB). Shared by styx and void.
+# 32 cores / 48 GB), and use it as a LAN binary cache. Shared by styx and void.
 #
 # nix-daemon connects as root with a per-machine key that isn't committed —
 # create it once on each machine with
 #   sudo ssh-keygen -t ed25519 -N "" -C "$(hostname)-nix-builder" -f /etc/nix/builder_ed25519
 # and append the .pub to /root/.ssh/authorized_keys on the builder. When the
 # builder is unreachable (away from home), Nix builds locally instead.
+#
+# Cache: the builder serves its store with Harmonia on :5000, so a rebuild on
+# one desktop substitutes whatever the other (or the builder) already built.
+# Builds that ran on the builder are there already; the ones a desktop ran
+# itself (spill-over past the builder's maxJobs, preferLocalBuild) are queued
+# by a post-build-hook and pushed with `nix copy` shortly after, or by the
+# hourly retry when away. Check with `systemctl status push-to-builder` or
+# `journalctl -u push-to-builder`.
 { ... }:
 {
   flake.nixosModules.remoteBuilder =
-    { ... }:
+    { config, pkgs, ... }:
+    let
+      builder = "192.168.0.160";
+      queueDir = "/var/lib/push-to-builder";
+
+      # Runs inside nix-daemon after every build, so it must be instant and
+      # must never fail (a non-zero exit fails the build): append and leave.
+      queueHook = pkgs.writeShellScript "queue-for-builder" ''
+        ${pkgs.util-linux}/bin/flock ${queueDir}/lock \
+          ${pkgs.bash}/bin/bash -c 'printf "%s\n" $OUT_PATHS >>${queueDir}/queue' || true
+      '';
+    in
     {
       nix = {
         distributedBuilds = true;
         buildMachines = [
           {
-            hostName = "192.168.0.160";
+            hostName = builder;
             sshUser = "root";
             sshKey = "/etc/nix/builder_ed25519";
             system = "x86_64-linux";
@@ -24,13 +43,74 @@
             supportedFeatures = [ "big-parallel" ]; # no kvm in an LXC
           }
         ];
-        # The builder pulls cache.nixos.org paths itself rather than this
-        # machine uploading them over the LAN.
-        settings.builders-use-substitutes = true;
+        settings = {
+          # The builder pulls cache.nixos.org paths itself rather than this
+          # machine uploading them over the LAN.
+          builders-use-substitutes = true;
+
+          # Ahead of cache.nixos.org (priority 40). Away from home the first
+          # lookup times out and Nix skips the cache for a while; fallback
+          # builds anything a broken cache can't deliver.
+          extra-substituters = [ "http://${builder}:5000?priority=30" ];
+          extra-trusted-public-keys = [ "builder-cache-1:Zc5l+TA/fJRMbj/WRuI/ARN7cW6thqJF10l1nlgsUJI=" ];
+          connect-timeout = 5;
+          fallback = true;
+
+          post-build-hook = queueHook;
+        };
       };
       programs.ssh.knownHosts.builder = {
-        hostNames = [ "192.168.0.160" ];
+        hostNames = [ builder ];
         publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILksde8DJVyvqTTQKeozIW51GzeC+COPIyaHZiQr6IQD";
+      };
+
+      # --- Push local builds ---
+      systemd.tmpfiles.rules = [ "d ${queueDir} 0700 root root -" ];
+
+      # Fires whenever the hook appends; the sleep lets a rebuild's burst of
+      # builds land in one copy. A failed push (builder unreachable) keeps
+      # its batch for the next trigger or the hourly retry.
+      systemd.paths.push-to-builder = {
+        wantedBy = [ "paths.target" ];
+        pathConfig.PathModified = "${queueDir}/queue";
+      };
+      systemd.services.push-to-builder = {
+        description = "Push locally built store paths to the builder cache";
+        startAt = "hourly";
+        path = with pkgs; [
+          bash
+          coreutils
+          util-linux
+          config.nix.package
+          openssh
+        ];
+        environment.NIX_SSHOPTS = "-o ConnectTimeout=5";
+        serviceConfig.Type = "oneshot";
+        script = ''
+          cd ${queueDir}
+          sleep 30
+          # Move the queue onto any batch a failed run left behind.
+          exec 9>lock
+          flock 9
+          cat queue >>sending 2>/dev/null || true
+          rm -f queue
+          flock -u 9
+          [ -s sending ] || exit 0
+          # Away from home: keep the batch and stay quiet (not a failed unit).
+          if ! timeout 5 bash -c "</dev/tcp/${builder}/22" 2>/dev/null; then
+            echo "Builder unreachable, keeping the batch for later"
+            exit 0
+          fi
+          # Paths GC'd since they were queued are skipped.
+          mapfile -t paths < <(sort -u sending | while read -r p; do
+            [ -e "$p" ] && echo "$p"
+          done)
+          if [ ''${#paths[@]} -gt 0 ]; then
+            nix copy --to "ssh-ng://root@${builder}?ssh-key=/etc/nix/builder_ed25519" "''${paths[@]}"
+          fi
+          rm -f sending
+          echo "Pushed ''${#paths[@]} paths"
+        '';
       };
     };
 }
