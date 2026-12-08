@@ -108,18 +108,18 @@
         ++ map mkCraftApp [
           {
             pname = "effectcraft";
-            version = "0.6.0";
-            hash = "sha256-jzUuTv4BuOV25ICLljH2igjv/fBdkinCbGoFYcH74Lg=";
+            version = "0.26.0";
+            hash = "sha256-NLs6oo4HrZEGUTN7VkiNjyMeXo/GQ9pmeCeeZgeyXos=";
           }
           {
             pname = "designcraft";
-            version = "0.4.0";
-            hash = "sha256-v9J/WeCn6bjUD8ZKpgtv3ZEmmYdiMib3Wa/U18vGT74=";
+            version = "0.22.0";
+            hash = "sha256-+EjUZ+RixAjcqxZtcPTBtKhHzA0pdeWTRB8D11Kn76Q=";
           }
           {
             pname = "pdfcraft";
-            version = "0.22.0";
-            hash = "sha256-dx9hsHqvjMF+c8sfk/vohSbyewqoL/MtBxDiw3X0kkg=";
+            version = "0.23.2";
+            hash = "sha256-jZL9p9L20MYct1PwJUVBl6X0ttD+kPps6If9Kgp6VFk=";
           }
         ];
     };
