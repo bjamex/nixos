@@ -99,6 +99,10 @@
         # Attunement chain tracker (Onyxia, UBRS, MC...); CurseForge-only, and
         # one project ships every flavour, so the regex pins the Forever zips.
         "attune|curseforge:414434||^Attune-Forever-v16001-[0-9]+\\.zip$"
+        # Layer swapping (/ls). Since 2026-11-20 Forever hides which layer
+        # you're on from addons, so Swap just moves you to another one, with
+        # no layer list.
+        "layerswap|curseforge:1710286||^LayerSwap-[0-9.]+\\.zip$"
       ];
 
       updater = pkgs.writeShellApplication {
