@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: WritReturns
+## Notes: Adds to Inri's WritMaster (/writ): ticks the writs you turned in today, shows each writ's expected return (rep, Coin Pouch, net after cost), and buys its Shop list through WritPath's auction house panel. /wr
+## Author: swin
+## Version: 1.0.0
+## IconTexture: Interface\Icons\INV_Misc_Coin_02
+## Dependencies: InriWritMaster
+## OptionalDeps: WritPath
+## SavedVariables: WritReturnsDB
+## SavedVariablesPerCharacter: WritReturnsChar
+
+WritReturns.lua

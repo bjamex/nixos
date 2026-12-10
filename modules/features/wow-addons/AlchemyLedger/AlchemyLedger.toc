@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: AlchemyLedger
+## Notes: Every alchemy recipe with what a craft costs, what it sells for, the profit, and where to learn it. /alch
+## Author: swin
+## Version: 1.0.0
+## IconTexture: 134729
+## OptionalDeps: CraftersJournal, GoonbergTerminal, Auctionator
+## SavedVariables: AlchemyLedgerDB
+## AddonCompartmentFunc: AlchemyLedger_Toggle
+
+AlchemyLedger.lua
