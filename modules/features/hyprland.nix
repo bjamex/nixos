@@ -491,7 +491,10 @@
             -- with the Battle.net launcher. Own workspace (4), clear of PoE on 5.
             -- suppress_event: Wine answers any resize with its own fullscreen
             -- on/off requests, which ping-pong with Hyprland thousands of times
-            -- a second — ignore them so only Hyprland decides.
+            -- a second — ignore them so only Hyprland decides. activatefocus:
+            -- misc.focus_on_activate (kept for EE2) let WoW yank focus to ws4 on
+            -- every queue pop, whisper or ready check; it now only gets marked
+            -- urgent instead.
             -- render_unfocused: Hyprland stops sending frame callbacks to a window
             -- on a hidden workspace, and with vsync on the game's present call
             -- blocks waiting for them — loading screens crawl and autorun freezes
@@ -500,7 +503,7 @@
             hl.window_rule({ match = { title = "World of Warcraft" },
               workspace        = "4",
               fullscreen       = true,
-              suppress_event   = "fullscreen maximize",
+              suppress_event   = "fullscreen maximize activatefocus",
               idle_inhibit     = "always",
               render_unfocused = true,
               rounding         = 0,
