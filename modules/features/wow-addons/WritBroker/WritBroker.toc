@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: WritBroker
+## Notes: Plans Craftsman's Writs (to a rep target) and Merchant's Favor crates (to a Favor target) at what buying them really costs, up the auction house's listings, and buys the list a click at a time. /wb
+## Author: swin
+## Version: 1.0.0
+## IconTexture: Interface\Icons\INV_Misc_Coin_04
+## Dependencies: WritPath
+## OptionalDeps: GoonbergTerminal, Auctionator, InriWritMaster
+## SavedVariables: WritBrokerDB
+## SavedVariablesPerCharacter: WritBrokerChar
+
+Core.lua
+Depth.lua
+Plan.lua
+Buyer.lua
+UI.lua
