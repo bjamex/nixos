@@ -96,7 +96,17 @@
       environment.systemPackages =
         (with pkgs; [
           photocraft
-          vectorcraft
+          # nixpkgs' postPatch turns the update check off by replacing
+          # set_startup_update_check(true), but 0.25.1's source has (!nightly)
+          # and the build fails (2026-12-11). Once nixpkgs fixes its pattern
+          # this replace matches nothing and can go.
+          (vectorcraft.overrideAttrs (old: {
+            postPatch =
+              builtins.replaceStrings
+                [ "app.set_startup_update_check(true);" ]
+                [ "app.set_startup_update_check(!nightly);" ]
+                old.postPatch;
+          }))
           filmcraft
           cadcraft
           wordcraft
