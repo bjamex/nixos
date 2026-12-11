@@ -6,9 +6,12 @@
 --     check and "(today)"); writs done before that keep WritMaster's "(done)".
 --     Today's turn-ins are logged from the moment this addon is loaded (plus
 --     WritPath's turn-in log); ones from earlier today show as "(done)".
---   * adds two columns: Pouch (the Coin Pouch gold a writ of that tier pays)
---     and Net (pouch minus WritMaster's writ + item cost). Click Net to sort
---     by it, best return first.
+--   * reprices the Writ, Item, Net cost and Rep/gold columns at what buying it
+--     all really costs (see "Market depth" below), with the Coin Pouch you
+--     actually get taken off instead of WritMaster's "up to" maximum. Sorting
+--     by Net cost or Rep/gold uses those numbers. In Net cost, an orange "!"
+--     means the AH has fewer listed than you need, a grey "?" that some units
+--     are past the price levels the scan kept (so it's at least that much).
 --   * sets every writ's rep to the post-patch values (175 / 225 / 300), or to
 --     what you actually got for that tier once you have turned one in (it
 --     reads the "Reputation with ... increased by N" message, so racial and
@@ -24,34 +27,39 @@
 --     Start route there hands over to its guide. /wr route puts it back.
 -- Pouch gold: the average of the Coin Pouches WritPath has matched since this
 -- addon was installed (WritPathMoney, account-wide); until there is one for a
--- tier, the patch notes' maximum is shown in grey.
+-- tier, the patch notes' maximum is used.
+--
+-- Market depth: WritMaster prices n of an item at n times the single cheapest
+-- listing (Auctionator's lowest price), however few are listed at that price,
+-- and every writ as if it were the only thing you're buying. Here each unit is
+-- bought cheapest first up the auction house's listings: Goonberg's live
+-- listings while you look at the item in its ladder, else its last full scan
+-- (the 10 cheapest price levels and how many are listed in all), else
+-- WritPath's scan, else WritMaster's price. Today's plan is priced as one
+-- shopping trip: planned crates take their crate and filling first, then the
+-- planned writs in list order, each starting where the one before stopped;
+-- every other writ is priced as an extra on top of the plan. What's already in
+-- your bags is valued at the cheapest listing, as WritMaster does.
 --
 -- It hooks WritMaster through its global (_G.InriWritMaster) and its list
--- widget's SetColumns/SetData, so a WritMaster update that renames the "Total"
--- column or those methods turns this addon off quietly rather than breaking it.
--- /wr prints today's turn-ins and what has been learned.
+-- widget's SetColumns/SetData, so a WritMaster update that renames the
+-- "Requested item" column or those methods turns this addon off quietly
+-- rather than breaking it. /wr prints today's turn-ins and what has been
+-- learned.
 
 local ADDON = ...
 local WM = _G.InriWritMaster
 if type(WM) ~= "table" or type(WM.H) ~= "table" then return end
 local H = WM.H
 local col = H.col
-local fmt, floor, abs = string.format, math.floor, math.abs
+local fmt, floor, abs, min, max = string.format, math.floor, math.abs, math.min, math.max
+local huge = math.huge
 
 local PATCH_REP = { J = 175, E = 225, A = 300 }
 local POUCH_MAX = { J = 10000, E = 25000, A = 60000 } -- "up to" 1g / 2g 50s / 6g
 local TIER_LONG = { J = "Journeyman", E = "Expert", A = "Artisan" }
 local TODAY_ICON = "|TInterface\\RaidFrame\\ReadyCheck-Ready:13|t"
-
--- the Writs tab's columns, narrowed to make room for Pouch and Net
-local WIDTH = {
-	["Requested item"] = 176,
-	["Writ"] = 66,
-	["Item"] = 70,
-	["Total"] = 70,
-	["Rep/gold"] = 60,
-	["Customer zone"] = 108,
-}
+local GOLD = 10000
 
 local db, cdb
 
@@ -129,11 +137,6 @@ local function Pouch(tier)
 	return POUCH_MAX[tier], 0
 end
 
-local function Net(e)
-	if not e.total then return nil end
-	return (Pouch(e.w.t)) - e.total
-end
-
 local function ApplyRep()
 	for t in pairs(PATCH_REP) do
 		WM.TIER_REP[t] = (Rep(t))
@@ -144,37 +147,214 @@ local function ApplyRep()
 end
 
 -- ---------------------------------------------------------------------------
--- Writs tab: columns, cells, tooltip, sort
+-- Market depth: what buying it all really costs
 -- ---------------------------------------------------------------------------
 
-local patchedCols = setmetatable({}, { __mode = "k" })
-
--- the Writs tab's column list with Pouch and Net after Total; nil if it
--- doesn't look like the Writs tab (or WritMaster changed it)
-local function WritCols(cols)
-	if patchedCols[cols] then return patchedCols[cols], patchedCols[cols].at end
-	if not (cols[1] and cols[1].title == "Requested item") then return nil end
-	local out, at = {}, nil
-	for _, c in ipairs(cols) do
-		local n = {}
-		for k, v in pairs(c) do n[k] = v end
-		n.w = WIDTH[c.title] or c.w
-		out[#out + 1] = n
-		if c.title == "Total" then
-			at = #out + 1
-			out[#out + 1] = { title = "Pouch", w = 58, j = "RIGHT" }
-			out[#out + 1] = { title = "Net", w = 66, j = "RIGHT", sort = "net", price = true }
+-- an item's listings, cheapest first, as { {price, qty}, ... }; then how many
+-- are listed in all (nil when unknown), when that was seen, where from, and a
+-- lowest price for when only that is known (no levels)
+local function Levels(id)
+	local gt = _G.GoonbergTerminal
+	if type(gt) == "table" and type(gt.Market) == "function" and gt.db then
+		-- the live listings, while you're looking at the item in Goonberg's ladder
+		local lad = gt.Ladder
+		if type(lad) == "table" and type(lad.Live) == "function" then
+			local ok, live = pcall(lad.Live, lad, id)
+			if ok and type(live) == "table" and type(live.levels) == "table" then
+				local out = {}
+				for _, l in ipairs(live.levels) do
+					local q = (l.qty or 0) - (l.own or 0)
+					if l.price and q > 0 then out[#out + 1] = { l.price, q } end
+				end
+				if out[1] then return out, nil, time(), "the AH right now" end
+			end
+		end
+		local ok, m = pcall(gt.Market, gt, "home")
+		local it = ok and type(m) == "table" and type(m.items) == "table" and m.items[id]
+		if type(it) == "table" then
+			if type(it.d) == "table" and it.d[2] then
+				local out = {}
+				for i = 1, #it.d - 1, 2 do out[#out + 1] = { it.d[i], it.d[i + 1] } end
+				-- a guildmate's newer scan has changed the count since: it isn't this depth's
+				local stale = it.dt and it.seen and it.dt < it.seen
+				return out, (not stale) and it.qty or nil, it.dt, "Goonberg's scan"
+			end
+			-- a guildmate's scan carries the lowest price and the count, no depth
+			if it.min and (it.qty or 0) > 0 then
+				return {}, it.qty, it.seen, "Goonberg (no depth)", it.min
+			end
 		end
 	end
-	if not at then return nil end
-	out.at = at
-	patchedCols[cols] = out
-	return out, at
+	local wp = type(WritPathPrices) == "table" and WritPathPrices
+	local e = wp and type(wp.items) == "table" and wp.items[id]
+	if type(e) == "table" and type(e.l) == "table" and e.l[1] then
+		-- a summary scan has one line per item: its lowest price and how many are listed
+		if wp.kind == "summary" then return {}, e.l[1][2], wp.t, "WritPath (no depth)", e.l[1][1] end
+		local out = {}
+		for _, x in ipairs(e.l) do out[#out + 1] = { x[1], x[2] } end
+		return out, nil, wp.t, "WritPath's scan"
+	end
 end
+
+-- n of an item bought cheapest first, after the first `from` (taken by what
+-- the plan buys before it). Returns the cost; how many of the n are priced past
+-- the levels the scan kept (at the dearest one seen, so at least that); how
+-- many more than are listed; the dearest unit price paid; where the prices are
+-- from and when. nil when there's no price at all.
+local function Walk(id, from, n)
+	if n <= 0 then return 0, 0, 0, 0 end
+	local vendor = WM.VENDOR_REAGENTS and WM.VENDOR_REAGENTS[id]
+	if vendor then return vendor * n, 0, 0, vendor, "vendor" end
+	local levels, listed, t, src, low = Levels(id)
+	if not levels then
+		local p = WM.AHPrice(id)
+		if not p then return nil end
+		return p * n, n, 0, p, "WritMaster (no depth)"
+	end
+	local skip, left, cost, top, seen = from, n, 0, low, 0
+	for _, l in ipairs(levels) do
+		local p, q = l[1], l[2]
+		seen, top = seen + q, p
+		local s = min(skip, q)
+		skip, q = skip - s, q - s
+		local take = min(q, left)
+		cost, left = cost + take * p, left - take
+		if left == 0 then return cost, 0, 0, p, src, t end
+	end
+	if not top then return nil end
+	local avail = max(0, (listed or seen) - from - (n - left))
+	local past = min(left, avail)
+	return cost + left * top, past, left - past, top, src, t
+end
+
+local function Take(claims, id, n)
+	if n > 0 then claims[id] = (claims[id] or 0) + n end
+end
+
+-- one part of a writ: n bought on top of `claims`, plus `have` from your bags
+-- (valued at the cheapest listing)
+local function Part(claims, id, n, have)
+	local c, past, short, top, src, t = Walk(id, claims[id] or 0, n)
+	local hc = (have or 0) > 0 and Walk(id, 0, have) or 0
+	if not c then return nil end
+	return { id = id, n = n, have = have or 0, buy = c, cost = c + (hc or 0), past = past, short = short, top = top, src = src, t = t }
+end
+
+-- what a writ costs on top of `claims`: the named writ (else a sealed one, a
+-- random order) and its item, from the AH or as the reagents when you know the
+-- recipe and that's cheaper (or WritMaster's Craft filter is on). With commit,
+-- what it buys is added to claims. nil when nothing about it has a price.
+local function WritCost(w, claims, commit)
+	local r = { parts = {}, past = 0, short = 0 }
+	local ownWrit = (WM.owned[w.w] or 0) > 0
+	local wp = ownWrit and Part(claims, w.w, 0, 1) or Part(claims, w.w, 1)
+	r.writSrc = "AH: named writ"
+	if not wp and WM.SEALED[w.t] then
+		local s = WM.SEALED[w.t]
+		wp = ownWrit and Part(claims, s, 0, 1) or Part(claims, s, 1)
+		r.writSrc = "AH: sealed writ (random order)"
+	end
+
+	local qty = w.n or 1
+	local have = min(WM.owned[w.i] or 0, qty)
+	local missing = qty - have
+	local ah = Part(claims, w.i, missing, have)
+	local craft
+	local rec = WM.db and WM.db.recipes and WM.db.recipes[w.i]
+	if WM.cdb and WM.cdb.known and WM.cdb.known[w.i] and rec and rec[2] then
+		local crafts = math.ceil(missing / max(1, rec[1] or 1))
+		local haveCost = have > 0 and Walk(w.i, 0, have) or 0
+		craft = { cost = haveCost or 0, parts = {} }
+		for _, rg in ipairs(rec[2]) do
+			local p = Part(claims, rg[1], rg[2] * crafts)
+			if not p then craft = nil; break end
+			craft.cost = craft.cost + p.cost
+			craft.parts[#craft.parts + 1] = p
+		end
+	end
+	local useCraft = craft and (not ah or (WM.db.settings and WM.db.settings.craftOnly) or craft.cost < ah.cost)
+
+	local parts = r.parts
+	if wp then parts[1] = wp; r.writ = wp.cost end
+	if useCraft then
+		r.item, r.itemSrc = craft.cost, "craft"
+		for _, p in ipairs(craft.parts) do parts[#parts + 1] = p end
+	elseif ah then
+		r.item, r.itemSrc = ah.cost, "AH"
+		parts[#parts + 1] = ah
+	end
+	if not (r.writ or r.item) then return nil end
+	r.total = (r.writ or 0) + (r.item or 0)
+	for _, p in ipairs(parts) do
+		r.past, r.short = r.past + p.past, r.short + p.short
+		if commit then Take(claims, p.id, p.n) end
+	end
+	return r
+end
+
+-- today's plan priced as one shopping trip (see the top of the file), cached
+-- for a second: a redraw prices every row
+local priced = { at = -1 }
+local function Priced()
+	if GetTime() - priced.at < 1 then return priced end
+	local claims, byQuest = {}, {}
+	local cplan = WM.CratePlan and WM.CratePlan() or {}
+	for _, c in ipairs(WM.CRATES or {}) do
+		local k = cplan[c.id] and WM.CrateCount(c.id) or 0
+		if k > 0 then
+			local o = H.EvalCrate(c).opt or c.opts[1]
+			Take(claims, c.id, k - (WM.owned[c.id] or 0))
+			if o then Take(claims, o[1], o[2] * k - (WM.owned[o[1]] or 0)) end
+		end
+	end
+	local plan = WM.Plan()
+	for _, w in ipairs(WM.WRITS) do
+		if plan[w.q] and not H.IsDoneToday(w.q) then byQuest[w.q] = WritCost(w, claims, true) end
+	end
+	priced = { at = GetTime(), claims = claims, byQuest = byQuest }
+	return priced
+end
+
+local function CostFor(w)
+	local p = Priced()
+	if p.byQuest[w.q] then return p.byQuest[w.q], true end
+	return WritCost(w, p.claims, false), false
+end
+
+local function Ago(t)
+	if not t then return "" end
+	local s = time() - t
+	if s < 90 then return "just now" end
+	if s < 5400 then return fmt("%d min ago", floor(s / 60 + 0.5)) end
+	if s < 129600 then return fmt("%d h ago", floor(s / 3600 + 0.5)) end
+	return fmt("%d days ago", floor(s / 86400 + 0.5))
+end
+
+-- WritMaster's row (from its EvalWrit) with our costs and pouch put in, so its
+-- own cells, tooltip and Rep/gold colours show them
+local function Reprice(e)
+	local w = e.w
+	local r, planned = CostFor(w)
+	e.wr, e.wrPlanned = r, planned
+	if not r then return end
+	e.writCost, e.writSrc = r.writ, r.writSrc
+	e.itemCost, e.itemSrc = r.item, r.itemSrc
+	e.total = r.total
+	e.complete = r.writ ~= nil and r.item ~= nil and r.short == 0
+	e.reward = (Pouch(w.t))
+	e.net = e.total - e.reward
+	e.cpr = e.net / w.r
+	e.eff = e.net > 0 and (w.r / (e.net / GOLD)) or huge
+	if not e.complete and e.net <= 0 then e.eff = nil end
+end
+
+-- ---------------------------------------------------------------------------
+-- Writs tab: cells, tooltip, sort
+-- ---------------------------------------------------------------------------
 
 local DONE = col("grey", " (done)")
 
-local function ExtendCells(e, cells, at)
+local function ExtendCells(e, cells, netAt)
 	local q = e.w.q
 	if IsToday(q) then
 		local name = cells[1] or ""
@@ -183,19 +363,51 @@ local function ExtendCells(e, cells, at)
 		cells[1] = name .. col("green", " (today)")
 		cells[2] = TODAY_ICON
 	end
-	local gold, n = Pouch(e.w.t)
-	local pouch = n > 0 and col("white", Coins(gold)) or col("grey", Coins(gold))
-	local net = Net(e)
-	local netText = net and (Signed(net) .. (e.complete and "" or col("grey", "*"))) or col("grey", "—")
-	table.insert(cells, at, netText)
-	table.insert(cells, at, pouch)
+	local r = e.wr
+	if netAt and r and not e.done and cells[netAt] then
+		if r.short > 0 then
+			cells[netAt] = cells[netAt] .. col("orange", "!")
+		elseif r.past > 0 then
+			cells[netAt] = cells[netAt] .. col("grey", "?")
+		end
+	end
 end
 
 local function TooltipExtra(e)
 	local w = e.w
 	local rep, seen = Rep(w.t)
 	local gold, n = Pouch(w.t)
+	local r = e.wr
 	GameTooltip:AddLine(" ")
+	if r then
+		local src, t
+		for _, p in ipairs(r.parts) do
+			if p.t and (not t or p.t < t) then src, t = p.src, p.t end
+			src = src or p.src
+		end
+		GameTooltip:AddDoubleLine(col("gold", "Buying it"), col("grey", (src or "") .. (t and ("  " .. Ago(t)) or "")))
+		for _, p in ipairs(r.parts) do
+			local label = H.ItemName(p.id) or ("item " .. p.id)
+			if p.n > 0 then
+				local each = p.n > 1 and fmt("  %d at %s avg", p.n, Coins(p.buy / p.n)) or (" x" .. p.n)
+				label = label .. col("grey", each)
+			end
+			if p.have > 0 then label = label .. col("green", fmt("  (have %d)", p.have)) end
+			local flag = p.short > 0 and col("orange", " !") or (p.past > 0 and col("grey", " ?") or "")
+			GameTooltip:AddDoubleLine("  " .. label, Coins(p.cost) .. flag, 1, 1, 1, 1, 1, 1)
+		end
+		for _, p in ipairs(r.parts) do
+			local name = H.ItemName(p.id) or ("item " .. p.id)
+			if p.short > 0 then
+				GameTooltip:AddLine(col("orange", fmt("! %s: %d more than are listed (priced at the dearest one).", name, p.short)), 1, 1, 1, true)
+			elseif p.past > 0 then
+				GameTooltip:AddLine(col("grey", fmt("? %s: %d past the scan's cheapest price levels, so at least this.", name, p.past)), 1, 1, 1, true)
+			end
+		end
+		GameTooltip:AddLine(col("grey", e.wrPlanned and "On today's plan: the plan's crates and the writs above it buy first."
+			or "Priced on top of today's plan (what it buys goes first)."), 1, 1, 1, true)
+		GameTooltip:AddLine(" ")
+	end
 	GameTooltip:AddLine(col("gold", "Expected return"))
 	GameTooltip:AddDoubleLine("Reputation", rep .. col("grey", seen and "  (what you got last time)" or "  (patch notes)"))
 	if n > 0 then
@@ -205,7 +417,7 @@ local function TooltipExtra(e)
 	end
 	if e.total then
 		GameTooltip:AddDoubleLine("Cost (writ + item)", Coins(e.total) .. (e.complete and "" or col("grey", "  partial")))
-		local net = Net(e)
+		local net = gold - e.total
 		GameTooltip:AddDoubleLine("Net gold", Signed(net))
 		if net < 0 then
 			GameTooltip:AddDoubleLine(col("grey", "  you pay per rep"), Coins(-net / rep))
@@ -222,20 +434,33 @@ local function TooltipExtra(e)
 	GameTooltip:Show()
 end
 
-local wrappedCells, wrappedTips = {}, {}
-
-local function SortByNet(data)
+-- WritMaster sorted the rows on its own prices before handing them over:
+-- rank Rep/gold colours and sort again (its order) on ours
+local function Resort(data)
+	local effs = {}
+	for _, e in ipairs(data) do
+		if e.complete and e.eff and e.eff ~= huge and not e.done then effs[#effs + 1] = e.eff end
+	end
+	table.sort(effs)
+	for _, e in ipairs(data) do
+		e.pct = nil
+		if e.eff == huge then e.pct = 1
+		elseif e.complete and e.eff and #effs > 1 then
+			local below = 0
+			for _, v in ipairs(effs) do if v < e.eff then below = below + 1 else break end end
+			e.pct = below / (#effs - 1)
+		end
+	end
 	local s = WM.db and WM.db.settings
-	if not (s and s.sort == "net") then return end
-	local best = s.sortAsc -- first click (asc) puts the best return on top
-	local nets = {}
-	for _, e in ipairs(data) do nets[e] = Net(e) end
+	local key, asc = s and s.sort, s and s.sortAsc or false
+	if key ~= "eff" and key ~= "total" then return end
+	local function rank(e) return e.total == nil and 2 or (e.complete and 0 or 1) end
 	table.sort(data, function(a, b)
-		local na, nb = nets[a], nets[b]
-		if (na == nil) ~= (nb == nil) then return na ~= nil end
-		if na and na ~= nb then
-			if best then return na > nb end
-			return na < nb
+		local ra, rb = rank(a), rank(b)
+		if ra ~= rb then return ra < rb end
+		if a.cpr and b.cpr and a.cpr ~= b.cpr then
+			if key == "eff" then return (a.cpr < b.cpr) ~= asc end
+			return (a.net < b.net) ~= (not asc)
 		end
 		return a.w.q < b.w.q
 	end)
@@ -249,22 +474,32 @@ local function Install()
 	if installed or not (L and L.SetColumns and L.SetData) then return false end
 	installed = true
 	local origCols, origData = L.SetColumns, L.SetData
+	local wrappedCells, wrappedTips = {}, {}
 
 	function L:SetColumns(cols, ...)
-		local patched, at = WritCols(cols)
-		self.wrAt = at
-		return origCols(self, patched or cols, ...)
+		self.wrWrits, self.wrNet = nil, nil
+		if type(cols) == "table" and cols[1] and cols[1].title == "Requested item" then
+			self.wrWrits = true
+			for i, c in ipairs(cols) do
+				if c.title == "Net cost" then self.wrNet = i end
+			end
+		end
+		return origCols(self, cols, ...)
 	end
 
 	function L:SetData(data)
-		local at = self.wrAt
-		if at and type(data) == "table" then
+		if self.wrWrits and type(data) == "table" then
+			priced.at = -1 -- reprice: the plan or prices may have changed
+			for _, e in ipairs(data) do
+				if type(e) == "table" and e.w then Reprice(e) end
+			end
+			Resort(data)
 			local cf = self.cellFn
 			if cf and not wrappedCells[cf] then
 				local f = function(e)
 					local cells = cf(e)
 					if type(cells) == "table" and type(e) == "table" and e.w then
-						ExtendCells(e, cells, at)
+						ExtendCells(e, cells, L.wrNet)
 					end
 					return cells
 				end
@@ -280,7 +515,6 @@ local function Install()
 				wrappedTips[f] = true
 				UI.tooltipFn = f
 			end
-			SortByNet(data)
 		end
 		return origData(self, data)
 	end
@@ -434,12 +668,16 @@ local function SendToWritPath()
 		local mail = WritPath_Owned and math.max(0, WritPath_Owned(id) - bags) or 0
 		local total = q - mail
 		if total > bags then
+			-- bought cheapest first up the listings; WritPath holds back any
+			-- purchase over 125% of `unit`, so that's the dearest one needed
+			local c, past, short, top = Walk(id, 0, total - bags)
 			list[#list + 1] = {
 				id = id,
 				name = H.ItemName(id) or names[id],
 				total = total,
-				unit = WM.AHPrice and WM.AHPrice(id) or nil,
+				unit = (top and top > 0) and top or nil,
 				writ = names[id] ~= nil,
+				cost = c, past = past, short = short,
 			}
 		end
 	end
@@ -460,20 +698,27 @@ local function SendToWritPath()
 			replaced = replaced + 1
 		end
 	end
-	local cost, unpriced = 0, 0
+	local cost, unpriced, shortList, guessed = 0, 0, {}, false
 	for _, it in ipairs(list) do
-		it.writ = nil
-		if it.unit then
-			local bags = WritPath_BagCount and WritPath_BagCount(it.id) or 0
-			cost = cost + it.unit * (it.total - bags)
+		if it.cost then
+			cost = cost + it.cost
+			if (it.short or 0) > 0 then
+				shortList[#shortList + 1] = fmt("%s (%d short)", it.name or ("item " .. it.id), it.short)
+			elseif (it.past or 0) > 0 then
+				guessed = true
+			end
 		else
 			unpriced = unpriced + 1
 		end
+		it.writ, it.cost, it.past, it.short = nil, nil, nil, nil
 	end
 	WritPath_SetShopList(list)
-	Print(fmt("Sent %d items for %d %swrit%s to WritPath's buy panel, about %s%s.", #list, writs,
-		usePlan and "planned " or "", writs == 1 and "" or "s", Coins(cost),
+	Print(fmt("Sent %d items for %d %swrit%s to WritPath's buy panel, about %s%s%s buying up the listings.", #list, writs,
+		usePlan and "planned " or "", writs == 1 and "" or "s", guessed and "at least " or "", Coins(cost),
 		unpriced > 0 and fmt(" (+%d unpriced)", unpriced) or ""))
+	if #shortList > 0 then
+		Print(col("orange", "Fewer listed than you need: " .. table.concat(shortList, ", ") .. "."))
+	end
 	Print("Open the Auction House: the panel docks beside it, and each click buys the next cheapest lot.")
 	if replaced > 0 then
 		Print(col("orange", fmt("This replaced WritPath's previous list (%d items still to buy on it).", replaced)))
