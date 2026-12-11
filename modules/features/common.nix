@@ -43,6 +43,7 @@
         self.nixosModules.lightcraft
         self.nixosModules.solidcraft
         self.nixosModules.craftApps # the rest of the ArtCraft suite
+        self.nixosModules.mailcraft
       ];
 
       # --- Boot ---
