@@ -2,7 +2,8 @@
 # takes on the Adobe and Office suites: PhotoCraft (Photoshop), VectorCraft
 # (Illustrator), FilmCraft (Premiere Pro), EffectCraft (After Effects),
 # DesignCraft (InDesign), PDFCraft (Acrobat), CadCraft (AutoCAD), WordCraft
-# (Word), GridCraft (Excel) and DeckCraft (PowerPoint). LightCraft (Lightroom)
+# (Word), GridCraft (Excel), DeckCraft (PowerPoint) and SoundCraft (Pro Tools;
+# pre-alpha as of 2026-12, nixpkgs on 0.20.1). LightCraft (Lightroom)
 # is in lightcraft.nix — it's the only one with a flake, so it's source-built
 # from that instead.
 #
@@ -67,7 +68,8 @@
             makeWrapper
           ];
           # libgcc_s for all; ALSA is linked directly by the apps with audio
-          # (EffectCraft, FilmCraft) — autoPatchelf only adds what each needs.
+          # (EffectCraft, FilmCraft, SoundCraft) — autoPatchelf only adds what
+          # each needs.
           buildInputs = [
             pkgs.stdenv.cc.cc.lib
             pkgs.alsa-lib
@@ -130,6 +132,11 @@
             pname = "pdfcraft";
             version = "0.23.2";
             hash = "sha256-jZL9p9L20MYct1PwJUVBl6X0ttD+kPps6If9Kgp6VFk=";
+          }
+          {
+            pname = "soundcraft";
+            version = "0.21.0";
+            hash = "sha256-JoRKKPuQoEkbnRcKnULBAvdb4tIzQTCbZnof1FzvYhA=";
           }
         ];
     };
