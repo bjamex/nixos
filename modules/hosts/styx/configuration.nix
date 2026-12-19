@@ -4,7 +4,7 @@
 { self, ... }:
 {
   flake.nixosModules.styxConfiguration =
-    { pkgs, ... }:
+    { config, pkgs, ... }:
     {
       imports = [
         self.nixosModules.styxHardware
@@ -52,7 +52,12 @@
         kernelModules = [
           "igc"
           "snd_usb_audio"
+          # Motherboard sensors: CPU and case fan speeds, board temps. The
+          # MAG Z690 Tomahawk has a Nuvoton NCT6687, which the in-kernel
+          # nct6775 doesn't cover, so it's the out-of-tree nct6687d driver.
+          "nct6687"
         ];
+        extraModulePackages = [ config.boot.kernelPackages.nct6687d ];
         kernelParams = [ "split_lock_detect=off" ];
       };
 
@@ -80,6 +85,12 @@
 
       # --- Hardware ---
       hardware.amdgpu.initrd.enable = true;
+
+      # Fan curves (GUI + daemon). Drives the board headers through the
+      # nct6687 driver above. Setting a curve in it takes that header off the
+      # BIOS Smart Fan curve; the BIOS curve applies again on the next boot
+      # until coolercontrold starts.
+      programs.coolercontrol.enable = true;
 
       # --- Printing ---
       # The T3100 cannot render PDF — its IPP document-format-supported is only
@@ -148,6 +159,7 @@
       environment.systemPackages = with pkgs; [
         # Shell utilities
         unzip
+        lm_sensors # `sensors`: CPU temps and, via nct6687, fan speeds
 
         # Mouse
         piper

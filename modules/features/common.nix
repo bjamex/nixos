@@ -193,6 +193,7 @@
 
         # Networking & Monitoring
         nethogs
+        bandwhich
         linssid
         moonlight-qt
         pamixer
