@@ -103,6 +103,10 @@
         # you're on from addons, so Swap just moves you to another one, with
         # no layer list.
         "layerswap|curseforge:1710286||^LayerSwap-[0-9.]+\\.zip$"
+        # Nicknames for players (/cn). EllesmereUI's unit and raid frames show
+        # them once its Show Nicknames toggle is on. One zip for every flavour
+        # (its TOC lists 16001); the occasional fix-up release adds a letter.
+        "customnames|curseforge:867373||^CustomNames-v[0-9.]+[a-z]?\\.zip$"
       ];
 
       updater = pkgs.writeShellApplication {
