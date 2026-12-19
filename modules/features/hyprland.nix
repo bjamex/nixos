@@ -214,6 +214,22 @@
           # PR #14897 was carried as a patch when Hyprland was on 0.55.x; it is
           # now merged upstream (0.55.3+), so the override was dropped — applying
           # it again fails with "previously applied".
+          #
+          # PR #16808 (merged 2026-11-13, after 0.57.2): 0.57.2 holds a drag
+          # until the drop's file operation finishes, so a prompt the target
+          # shows mid-drop (Luciole's drop menu and "Item Already Exists",
+          # luciole#26/#99) gets no pointer input and freezes clicks everywhere
+          # until Esc. Drop this override once nixpkgs ships 0.57.3+ — the
+          # build then fails with "previously applied".
+          package = pkgs.hyprland.overrideAttrs (old: {
+            patches = (old.patches or [ ]) ++ [
+              (pkgs.fetchpatch {
+                name = "hyprland-pr16808-dnd-action-negotiation.patch";
+                url = "https://github.com/hyprwm/Hyprland/commit/0767f6347a69607638a4f93b3cd613af15a121e0.patch";
+                hash = "sha256-SIjrHuZJ2XM1EdnILW0icu/B5Z853Ufcc6zlM2IoscY=";
+              })
+            ];
+          });
         };
 
         xdg.portal.config.hyprland = {
