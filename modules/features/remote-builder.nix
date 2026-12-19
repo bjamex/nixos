@@ -117,7 +117,13 @@
             [ -e "$p" ] && echo "$p"
           done)
           if [ ''${#paths[@]} -gt 0 ]; then
-            nix copy --to "ssh-ng://root@${builder}?ssh-key=/etc/nix/builder_ed25519" "''${paths[@]}"
+            # Local builds are unsigned, and nix copy has the builder check
+            # signatures unless told not to; root is a trusted user there, so
+            # that check only throws the batch away. Without this flag every
+            # push failed at the end and the whole batch went again hourly
+            # (2026-12-08 to 12-14, ~31 GB a time).
+            nix copy --no-check-sigs \
+              --to "ssh-ng://root@${builder}?ssh-key=/etc/nix/builder_ed25519" "''${paths[@]}"
           fi
           rm -f sending
           echo "Pushed ''${#paths[@]} paths"
