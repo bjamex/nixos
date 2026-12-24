@@ -3,7 +3,7 @@
 { self, ... }:
 {
   flake.nixosModules.voidConfiguration =
-    { lib, ... }:
+    { lib, pkgs, ... }:
     {
       imports = [
         self.nixosModules.voidHardware
@@ -54,6 +54,11 @@
         idleLock = false;
         autoSuspend = false; # suspend/resume doesn't survive cleanly on this hardware, forces relogin
       };
+
+      # --- Apps ---
+      # Stremio's GTK client. The UsenetStreamer addon lives on the tailnet
+      # (stremio.swinlab.net), so it only shows results with Tailscale up.
+      environment.systemPackages = [ pkgs.stremio-linux-shell ];
       # No Pause/Break on the laptop keyboard; small.en suits the Intel iGPU.
       myVoxtype = {
         key = "RIGHTALT";
