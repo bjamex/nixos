@@ -1,6 +1,7 @@
 # Weekly pin update, tried in a worktree so ~/styx is never touched: runs
 # `tack update` on a fresh `pin-update` branch off origin/main, builds all
-# three hosts, and commits there when they build. It never pushes or switches;
+# three hosts, and commits there when they build. It never pushes or switches,
+# and refuses to start while ~/styx has unpushed commits or uncommitted pins;
 # the notification says what changed and how to take it:
 #   cd ~/styx && git merge pin-update && rebuild
 #
@@ -51,6 +52,18 @@
           }
 
           git -C "$repo" fetch -q origin
+          # The update branches off origin/main: if ~/styx has commits or pin
+          # changes GitHub hasn't seen, the merge the notification suggests
+          # would fight them over the lockfile. Stop and say so instead.
+          ahead=$(git -C "$repo" rev-list --count origin/main..main)
+          if [ "$ahead" -gt 0 ]; then
+            fail "$repo is $ahead commit(s) ahead of origin" \
+              "Push main first (cd ~/styx && git push), then: systemctl --user start pin-update"
+          fi
+          if [ -n "$(git -C "$repo" status --porcelain -- .tack)" ]; then
+            fail "$repo has uncommitted pin changes" \
+              "Commit and push .tack/ (or git restore it), then: systemctl --user start pin-update"
+          fi
           if [ -e "$wt" ]; then
             git -C "$repo" worktree remove --force "$wt"
           fi

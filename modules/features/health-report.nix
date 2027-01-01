@@ -8,7 +8,8 @@
 # Runs at 06:30 as swin, so git pushes with swin's GitHub credentials (the
 # gh keyring isn't reachable outside a desktop session; git falls back to
 # ~/.git-credentials). Persistent catches up at boot when the machine was
-# off. Skips quietly when ~/projects/handoff isn't cloned. User units (the
+# off. Fails (so the unit shows red) when ~/projects/handoff isn't cloned,
+# and retries a failed push every 5 min, 4 times an hour. User units (the
 # WoW addon updater, pin update) only show while swin's user manager runs.
 #
 # Run now: `sudo systemctl start health-report`; preview without touching
@@ -88,7 +89,8 @@
             bad_timers=$(awk -F'\t' '$4 !~ /^(success|running|never ran)$/ {print $1 " (" $4 ")"}' <<<"$timers" | paste -sd, - || true)
 
             local disks full
-            disks=$(df -h -x tmpfs -x devtmpfs -x efivarfs -x overlay -x squashfs --output=target,size,used,avail,pcent 2>/dev/null |
+            # autofs: an unmounted automount point reads as 16Z / -16E.
+            disks=$(df -h -x tmpfs -x devtmpfs -x efivarfs -x overlay -x squashfs -x autofs --output=target,size,used,avail,pcent 2>/dev/null |
               tail -n +2 | grep -v '^/nix/store ' | awk -v OFS='\t' '{print $1, $2, $3, $4, $5}')
             full=$(awk -F'\t' '$5+0 >= 85 {print $1 " " $5}' <<<"$disks" | paste -sd, - || true)
 
@@ -108,6 +110,14 @@
             fi
             echo "- Timer jobs whose last run didn't succeed: ''${bad_timers:-none}"
             echo "- Disks 85% or fuller: ''${full:-none}"
+            # Only where the nixos clone lives (styx): unpushed work is what
+            # sends the weekly pin update off the rails.
+            if [ -d "$HOME/styx/.git" ]; then
+              local ahead dirty
+              ahead=$(git -C "$HOME/styx" rev-list --count '@{u}..' 2>/dev/null || echo "?")
+              dirty=$(git -C "$HOME/styx" status --porcelain 2>/dev/null | wc -l)
+              echo "- ~/styx: $ahead unpushed commit(s), $dirty uncommitted file(s)"
+            fi
             echo
             echo "## Disks"
             echo
@@ -139,8 +149,8 @@
           fi
 
           if [ ! -d "$repo/.git" ]; then
-            echo "No handoff clone at $repo, skipping"
-            exit 0
+            echo "No handoff clone at $repo: clone bjamex/handoff there so this machine reports"
+            exit 1
           fi
           cd "$repo"
           git pull -q --rebase --autostash || echo "pull failed, committing on top of the local copy"
@@ -161,7 +171,7 @@
             sleep 5
             git pull -q --rebase --autostash
           done
-          echo "Push failed; the commit stays local until the next run"
+          echo "Push failed; Restart= tries again in 5 min"
           exit 1
         '';
       };
@@ -175,10 +185,18 @@
         wants = [ "network-online.target" ];
         after = [ "network-online.target" ];
         environment.HOME = "/home/${user}";
+        # A failed push (or a network that isn't up yet at boot): retry every
+        # 5 min, at most 4 times an hour.
+        unitConfig = {
+          StartLimitIntervalSec = "1h";
+          StartLimitBurst = 4;
+        };
         serviceConfig = {
           Type = "oneshot";
           User = user;
           ExecStart = lib.getExe report;
+          Restart = "on-failure";
+          RestartSec = "5min";
         };
       };
       # Catch up at boot or wake when the machine was off at 06:30.
