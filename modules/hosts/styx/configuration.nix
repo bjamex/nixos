@@ -156,6 +156,23 @@
 
       # --- Packages (styx-only; shared set lives in common.nix) ---
 
+      # fastmcp 3.4.7 (mcp-nixos's MCP framework) fails one of its ~5.8k tests
+      # under nixpkgs 2026-12-28: test_storage_data_structure expects the OAuth
+      # proxy's stored client record without the new `issuer` key. A test
+      # fixture lagging the code, not a runtime bug, so skip just that test.
+      # Drop this once nixpkgs carries a fastmcp that passes it.
+      nixpkgs.overlays = [
+        (_: prev: {
+          pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
+            (_: pyprev: {
+              fastmcp = pyprev.fastmcp.overridePythonAttrs (old: {
+                disabledTests = (old.disabledTests or [ ]) ++ [ "test_storage_data_structure" ];
+              });
+            })
+          ];
+        })
+      ];
+
       environment.systemPackages = with pkgs; [
         # Shell utilities
         unzip

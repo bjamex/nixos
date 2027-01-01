@@ -39,7 +39,7 @@
           doCheck = false;
           cargoDeps = pkgs.rustPlatform.fetchCargoVendor {
             inherit (old) src;
-            hash = "sha256-nDKNJpIQdz40G7mQfOI882uRqiIMxG88hhoAhAiZ9Jk=";
+            hash = "sha256-BN+Ex+Ykumizz3oYQQhlfe2L0i5f9lM3/Jz8cCyiv5U=";
           };
           preConfigure = ''
             for crate in $(sed -n '/^\[\[patch.unused\]\]/{n;s/^name = "\(.*\)"/\1/p}' Cargo.lock); do

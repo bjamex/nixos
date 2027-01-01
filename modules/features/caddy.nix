@@ -17,7 +17,7 @@
         plugins = [ "github.com/caddy-dns/cloudflare@v0.2.4" ];
         # Go-modules vendor hash; changes whenever nixpkgs bumps caddy/Go — refresh
         # from the build's "got:" on a hash mismatch (last: 2026-11-30, caddy 2.11.9).
-        hash = "sha256-rpvV/CHi6aqTqJbMtoSDuOUIENkhOdXwbOiXtOkJEmw=";
+        hash = "sha256-i43rOra4tvTQJzl9Zw+yQTLYwt37XxJWzsU9YG9Jev8=";
       };
     in
     {

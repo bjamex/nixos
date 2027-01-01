@@ -100,3 +100,11 @@ tag = "v{version}"
 url = "github:Kvan7/Exiled-Exchange-2"
 type = "fetch"
 tag = "v{version}"
+
+# ncro, a local proxy that races narinfo lookups across all our binary caches
+# (features/ncro.nix). Not in nixpkgs; source-built from upstream's flake.
+# Follows release tags.
+[inputs.ncro]
+url = "github:manic-systems/ncro"
+tag = "v{version}"
+follows = { nixpkgs = "nixpkgs" }
