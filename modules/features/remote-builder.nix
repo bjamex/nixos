@@ -4,7 +4,9 @@
 # nix-daemon connects as root with a per-machine key that isn't committed —
 # create it once on each machine with
 #   sudo ssh-keygen -t ed25519 -N "" -C "$(hostname)-nix-builder" -f /etc/nix/builder_ed25519
-# and append the .pub to /root/.ssh/authorized_keys on the builder. When the
+# and add the .pub to users.users.root.openssh.authorizedKeys.keys in
+# hosts/builder/configuration.nix (and, until that's deployed, to the
+# builder's /root/.ssh/authorized_keys). When the
 # builder is unreachable (away from home), Nix builds locally instead.
 #
 # Cache: the builder serves its store with Harmonia on :5000, so a rebuild on

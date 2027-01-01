@@ -70,6 +70,14 @@
         PasswordAuthentication = false;
         PermitRootLogin = "prohibit-password";
       };
+      # Declared so a rebuilt builder still accepts the desktops (these were only
+      # ever hand-added to /root/.ssh/authorized_keys, which sshd still reads).
+      # A new desktop key: see remote-builder.nix, then add its .pub here.
+      users.users.root.openssh.authorizedKeys.keys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFCBT9pNsK0DAVEl6tmTDQiPEwLzIJHhhB763Os+R9Vs swin"
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICh2Cl8QCg7WcDQ3sf4XcjbrMqGoZ0rnXoEOtk4QBoJq styx-nix-builder"
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIErljZjPqLi5Po2jU02KC4xr83UDoKSJtAjEgFSmPRDG void-nix-builder"
+      ];
 
       time.timeZone = "Australia/Brisbane";
 

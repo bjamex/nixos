@@ -1,6 +1,6 @@
 # Weekly pin update, tried in a worktree so ~/styx is never touched: runs
 # `tack update` on a fresh `pin-update` branch off origin/main, builds all
-# three hosts, and commits there when they build. It never pushes or switches,
+# four hosts (the builder LXC too), and commits there when they build. It never pushes or switches,
 # and refuses to start while ~/styx has unpushed commits or uncommitted pins;
 # the notification says what changed and how to take it:
 #   cd ~/styx && git merge pin-update && rebuild
@@ -23,6 +23,7 @@
         "styx"
         "void"
         "hades"
+        "builder"
       ];
       update = pkgs.writeShellApplication {
         name = "pin-update";
