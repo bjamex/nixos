@@ -116,6 +116,10 @@
         # Exports gear and talents for the wowsims.com simulators (/wse). One
         # zip for every flavour (its TOC lists 16001).
         "wowsimsexporter|wowsims/exporter|v|^WowSimsExporter-v[0-9.]+\\.zip$"
+        # WeakAuras2 rebuilt for Forever (/fa); takes WeakAuras import strings
+        # that work out of combat. Tags carry no prefix (1.4.87). Ships
+        # ForeverAuras plus its Options, Templates, Archive and ModelPaths.
+        "foreverauras|neroxrw/foreverauras||^ForeverAuras-[0-9.]+\\.zip$"
       ];
 
       updater = pkgs.writeShellApplication {
