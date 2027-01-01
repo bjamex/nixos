@@ -64,16 +64,25 @@
         ];
       };
 
+      # No ts-toggle here: see tailscale.nix.
+      myTailscale.toggle = false;
+
       # --- Virtualisation ---
       # podman backend for oci-containers, used to migrate services off the
       # Proxmox Docker host (see docs/hades-roadmap.md).
       virtualisation.oci-containers.backend = "podman";
 
       # --- Users ---
+      # wheel needs a password for sudo and root can't SSH in, so swin must have
+      # one or every nixos-rebuild means the console. The hash stays on the box:
+      # before the first boot, as root on the installer,
+      #   mkdir -p /mnt/var/lib/secrets && mkpasswd -m yescrypt > /mnt/var/lib/secrets/swin.hash
+      #   chmod 600 /mnt/var/lib/secrets/swin.hash
       users.users.swin = {
         isNormalUser = true;
         description = "Brett James";
         extraGroups = [ "wheel" ];
+        hashedPasswordFile = "/var/lib/secrets/swin.hash";
         # SSH key is injected at deploy time, not committed here — see
         # docs/hades-roadmap.md (Phase 1).
         openssh.authorizedKeys.keys = [ ];

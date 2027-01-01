@@ -1,14 +1,27 @@
 # Tailscale on every host. `ts-toggle` (bound to the Noctalia bar's Tailscale
-# button) flips the connection via a narrow NOPASSWD rule.
+# button) flips the connection via a narrow NOPASSWD rule. Desktops only
+# (`myTailscale.toggle`): on hades, a tailnet-only headless server, a
+# password-free `tailscale down` would be a way to cut it off entirely.
 { ... }:
 {
   flake.nixosModules.tailscale =
-    { pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       tailscale = "${pkgs.tailscale}/bin/tailscale";
     in
     {
-      services.tailscale = {
+      options.myTailscale.toggle = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Install ts-toggle and its NOPASSWD sudo rules for swin.";
+      };
+
+      config.services.tailscale = {
         enable = true;
         permitCertUid = "swin";
         extraUpFlags = [
@@ -17,7 +30,7 @@
         ];
       };
 
-      environment.systemPackages = [
+      config.environment.systemPackages = lib.mkIf config.myTailscale.toggle [
         (pkgs.writeShellScriptBin "ts-toggle" ''
           # The tailscale0 interface persists after `tailscale down`, so checking
           # for it always reports "up". Read the daemon's BackendState instead
@@ -38,7 +51,7 @@
       # only the two state-changing calls are listed. Keep the up-flags here in
       # sync with services.tailscale.extraUpFlags above — sudo matches the command
       # line exactly, so a flag change on one side breaks the toggle.
-      security.sudo.extraRules = [
+      config.security.sudo.extraRules = lib.mkIf config.myTailscale.toggle [
         {
           users = [ "swin" ];
           commands = [
