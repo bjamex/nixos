@@ -113,6 +113,9 @@
         # them once its Show Nicknames toggle is on. One zip for every flavour
         # (its TOC lists 16001); the occasional fix-up release adds a letter.
         "customnames|curseforge:867373||^CustomNames-v[0-9.]+[a-z]?\\.zip$"
+        # Exports gear and talents for the wowsims.com simulators (/wse). One
+        # zip for every flavour (its TOC lists 16001).
+        "wowsimsexporter|wowsims/exporter|v|^WowSimsExporter-v[0-9.]+\\.zip$"
       ];
 
       updater = pkgs.writeShellApplication {
