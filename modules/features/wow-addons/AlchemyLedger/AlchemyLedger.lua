@@ -319,15 +319,20 @@ local function Describe(rec)
 	end
 
 	if src.d and #src.d > 0 then
-		local names = {}
+		-- Any of these NPCs can be missing from the CraftersJournal data, the
+		-- first one included: label and pin from the first one that's known.
+		local names, first = {}, nil
 		for i = 1, math.min(#src.d, 4) do
 			local n = NPC(src.d[i])
-			if n then names[#names + 1] = format("%s (%s)", n[1], ZoneName(n[3])) end
+			if n then
+				names[#names + 1] = format("%s (%s)", n[1], ZoneName(n[3]))
+				first = first or src.d[i]
+			end
 		end
-		if #names > 0 then
+		if first then
 			add("Drops from: " .. table.concat(names, ", ") .. (#src.d > 4 and ", ..." or ""))
-			short = short or ("Drop: " .. NPC(src.d[1])[1])
-			pin = pin or Pin(src.d[1])
+			short = short or ("Drop: " .. NPC(first)[1])
+			pin = pin or Pin(first)
 		end
 	end
 	if src.w then
@@ -753,12 +758,14 @@ local pendingRedraw = false
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
-events:SetScript("OnEvent", function(_, event, arg)
+events:SetScript("OnEvent", function(_, event, arg, success)
 	if event == "ADDON_LOADED" and arg == "AlchemyLedger" then
 		AlchemyLedgerDB = AlchemyLedgerDB or {}
 		filter.profitable = AlchemyLedgerDB.profitable or false
 		filter.hideKnown = AlchemyLedgerDB.hideKnown or false
-	elseif event == "GET_ITEM_INFO_RECEIVED" and frame and frame:IsShown() and not pendingRedraw then
+	elseif event == "GET_ITEM_INFO_RECEIVED" and success ~= false and frame and frame:IsShown() and not pendingRedraw then
+		-- success is false for an item the server doesn't know: nothing new to
+		-- draw, and redrawing would ask for it again (and get false again)
 		pendingRedraw = true
 		C_Timer.After(0.5, function()
 			pendingRedraw = false

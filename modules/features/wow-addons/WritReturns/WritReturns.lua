@@ -458,9 +458,15 @@ local function Resort(data)
 	table.sort(data, function(a, b)
 		local ra, rb = rank(a), rank(b)
 		if ra ~= rb then return ra < rb end
-		if a.cpr and b.cpr and a.cpr ~= b.cpr then
-			if key == "eff" then return (a.cpr < b.cpr) ~= asc end
-			return (a.net < b.net) ~= (not asc)
+		-- Each branch compares strictly (never true for both a,b and b,a), or
+		-- table.sort raises "invalid order function" on ties.
+		if a.cpr and b.cpr then
+			if key == "eff" then
+				if a.cpr ~= b.cpr then return (a.cpr < b.cpr) ~= asc end
+			elseif a.net ~= b.net then
+				if asc then return a.net < b.net end
+				return a.net > b.net
+			end
 		end
 		return a.w.q < b.w.q
 	end)

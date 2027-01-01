@@ -5,7 +5,8 @@
 -- additive with the mount's own bonus, so it is worth BONUS yd/s. Every
 -- tick spent riding at speed s with it on covers ground that would have
 -- taken s / (s - BONUS) as long without it; the difference is the saving.
--- Speed comes from GetUnitSpeed, so stopping, walking and slows count right.
+-- Speed comes from GetUnitSpeed, so stopping, walking and slows count right
+-- (when the client hides it as a secret value, from distance moved instead).
 --
 -- Gear can't change in combat; a swap then waits for combat to end.
 --
@@ -16,6 +17,7 @@
 local CARROT = 11122
 local RUN_SPEED = 7
 local BONUS = RUN_SPEED * 0.03
+local MAX_SPEED = 60 -- yd/s; well past the fastest mount
 local TICK = 0.25
 local RETRY = 1.5 -- seconds between swap attempts while one is pending
 
@@ -183,17 +185,63 @@ local function endRide()
 	ride = nil
 end
 
+-- The client can hand addons a "secret" value in place of a number (a
+-- Blizzard restriction): it can't be compared or used in maths, and trying
+-- raises a Lua error. GetUnitSpeed returns one at times, so a secret speed
+-- falls back to the distance moved since the last tick, and a secret
+-- position too skips the tick: better a few seconds untallied than a guess.
+local issecret = _G.issecretvalue or function()
+	return false
+end
+local lastX, lastY, lastMap
+
+local function readable(...)
+	for i = 1, select("#", ...) do
+		local v = select(i, ...)
+		if v == nil or issecret(v) then
+			return false
+		end
+	end
+	return true
+end
+
+local function currentSpeed(dt)
+	local y, x, _, map
+	if UnitPosition then
+		y, x, _, map = UnitPosition("player")
+	end
+	local px, py, pmap = lastX, lastY, lastMap
+	if readable(x, y, map) then
+		lastX, lastY, lastMap = x, y, map
+	else
+		lastX, lastY, lastMap = nil, nil, nil
+	end
+	local speed = GetUnitSpeed("player")
+	if readable(speed) then
+		return speed
+	end
+	if lastX and px and pmap == lastMap and dt > 0 then
+		local dx, dy = lastX - px, lastY - py
+		local moved = math.sqrt(dx * dx + dy * dy) / dt
+		if moved < MAX_SPEED then -- faster than any mount: a teleport, not a ride
+			return moved
+		end
+	end
+end
+
 local function clock(dt)
 	if not riding() then
+		lastX = nil
 		endRide()
 		return
 	end
 	ride = ride or newTotals()
 	if not wearing() then
+		lastX = nil
 		return
 	end
-	local speed = GetUnitSpeed("player")
-	if speed <= RUN_SPEED then
+	local speed = currentSpeed(dt)
+	if not speed or speed <= RUN_SPEED then
 		return -- standing, walking or slowed: no mount speed to speak of
 	end
 	local saved = dt * BONUS / (speed - BONUS)
