@@ -25,6 +25,7 @@
         self.nixosModules.pinUpdate # weekly tack update + build of every host, on a branch
         self.nixosModules.localLlm # Bonsai 2.5 27B via llama-server (Vulkan), started on demand
         self.nixosModules.voxtype # hold Pause/Break to dictate into any window (local Whisper)
+        self.nixosModules.nanokontrol # KORG nanoKONTROL2 as a desk mixer + media keys
 
         # Games
         self.nixosModules.beammp # BeamNG.drive multiplayer launcher

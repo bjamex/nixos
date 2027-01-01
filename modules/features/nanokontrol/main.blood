@@ -1,0 +1,234 @@
+namespace nkmix
+
+// nanoKONTROL2 desk mixer. Faders (CC 0-7) set channel volumes, M buttons (CC 48-55) mute, the
+// transport buttons run commands. Volumes go through wpctl; streams are found by polling pw-dump.
+// The controller is read and written as the raw ALSA device /dev/snd/midiC<n>D0.
+
+const FADER: u8 = 0
+const MUTE: u8 = 48
+const POLL_MS: u64 = 1500
+
+fn log(s: str) needs { std.sys.Stdio } { std.sys.Stdio.eprintln(s) }
+
+/// What the mixer remembers across controller reconnects.
+struct State {
+    /// Last fader position per channel (percent), once moved.
+    level: Vec<Option<u64>>,
+    /// Wanted mute of each "apps" channel (device channels ask wpctl).
+    muted: Vec<bool>,
+    known: Set<u64>,
+    streams: Vec<nkmix.audio.Stream>,
+}
+
+fn write(fd: std.os.Fd, bytes: Vec<u8>) needs { std.os.Libc } fails { std.os.Errno } {
+    std.os.write_all(fd, bytes.view_of())?
+}
+
+fn set_level(cfg: nkmix.mixer.Config, mut st: State, i: u64, pct: u64) needs { std.sys.Process, std.sys.Stdio } {
+    st.level[i] = .Some(pct)
+    let ch = cfg.channels.view_of()
+    if ch[i].kind != "apps" {
+        let _ = nkmix.audio.run(["wpctl", "set-volume", nkmix.audio.device_target(ch[i].kind), "$pct%"])
+    } else {
+        for s in st.streams {
+            if nkmix.mixer.owner(ch, s) == .Some(i) {
+                let _ = nkmix.audio.run(["wpctl", "set-volume", "${s.id}", "$pct%"])
+            }
+        }
+    }
+    log("${ch[i].name} $pct%")
+}
+
+/// Toggles channel i's mute; returns the new state for its LED.
+fn toggle_mute(cfg: nkmix.mixer.Config, mut st: State, i: u64) -> bool needs { std.sys.Process, std.sys.Stdio } {
+    let ch = cfg.channels.view_of()
+    if ch[i].kind != "apps" {
+        let _ = nkmix.audio.run(["wpctl", "set-mute", nkmix.audio.device_target(ch[i].kind), "toggle"])
+        let m = nkmix.audio.device_muted(ch[i].kind)
+        log("${ch[i].name} muted=$m")
+        return m
+    }
+    let m = !st.muted[i]
+    st.muted[i] = m
+    for s in st.streams {
+        if nkmix.mixer.owner(ch, s) == .Some(i) {
+            let _ = nkmix.audio.run(["wpctl", "set-mute", "${s.id}", if m { "1" } else { "0" }])
+        }
+    }
+    log("${ch[i].name} muted=$m")
+    m
+}
+
+fn press(b: nkmix.mixer.Button) needs { std.sys.Process, std.sys.Stdio } {
+    if b.run.len() == 1 && b.run[0] == "@replay-save" {
+        // SIGUSR1 makes gpu-screen-recorder write its replay buffer (as the Hyprland bind does)
+        let ok = nkmix.audio.run(["pkill", "-USR1", "-f", "gpu-screen-recorder"])
+        let _ = if ok {
+            nkmix.audio.run(["notify-send", "-a", "nanoKONTROL2", "Replay saved", "Last 5 min → ~/Videos/Replays"])
+        } else {
+            nkmix.audio.run(["notify-send", "-a", "nanoKONTROL2", "Replay buffer not running", "gpu-screen-recorder is not active"])
+        }
+        log("replay save: $ok")
+        return
+    }
+    let ok = nkmix.audio.run(b.run.view_of())
+    log("button ${b.cc}: ${std.text.join(b.run, " ")} ok=$ok")
+}
+
+/// Re-reads the streams: new ones get their channel's level and mute, then every M LED is set.
+fn poll(cfg: nkmix.mixer.Config, mut st: State, fd: std.os.Fd) needs { std.sys.Process, std.sys.Stdio, std.os.Libc } fails { std.os.Errno } {
+    if nkmix.audio.streams() is .Some(s) { st.streams = s }
+    let ch = cfg.channels.view_of()
+    let seen: Set<u64> = Set.new()
+    for s in st.streams {
+        let _ = seen.insert(s.id)
+        if st.known.contains(s.id) { continue }
+        let .Some(i) = nkmix.mixer.owner(ch, s) else { continue }
+        log("stream ${s.id} ${s.app} -> ${ch[i].name}")
+        if st.level[i] is .Some(pct) {
+            let _ = nkmix.audio.run(["wpctl", "set-volume", "${s.id}", "$pct%"])
+        }
+        if st.muted[i] && !s.muted {
+            let _ = nkmix.audio.run(["wpctl", "set-mute", "${s.id}", "1"])
+        }
+    }
+    st.known = seen
+    for i in 0..ch.len() {
+        if ch[i].kind != "apps" {
+            write(fd, nkmix.midi.led(MUTE + i.to_u8(), nkmix.audio.device_muted(ch[i].kind)))?
+            continue
+        }
+        // follow mutes made elsewhere (pavucontrol, the app itself)
+        let any = false
+        let all = true
+        for s in st.streams {
+            if nkmix.mixer.owner(ch, s) == .Some(i) {
+                any = true
+                if !s.muted { all = false }
+            }
+        }
+        if any { st.muted[i] = all }
+        write(fd, nkmix.midi.led(MUTE + i.to_u8(), st.muted[i]))?
+    }
+}
+
+fn handle(cfg: nkmix.mixer.Config, mut st: State, fd: std.os.Fd, events: Vec<nkmix.midi.Event>) needs { std.sys.Process, std.sys.Stdio, std.os.Libc } fails { std.os.Errno } {
+    let n = cfg.channels.len()
+    // a fader sweep sends dozens of values: keep the last per fader
+    let faders: Vec<Option<u8>> = Vec.filled(8, .None)
+    for e in events {
+        let .Control { cc } = e else { continue }
+        let c = cc.control
+        if c >= FADER && c < FADER + 8 {
+            faders[(c - FADER).to_u64()] = .Some(cc.value)
+        } else if c >= MUTE && c < MUTE + 8 && (c - MUTE).to_u64() < n {
+            if cc.value > 0 {
+                let m = toggle_mute(cfg, mut st, (c - MUTE).to_u64())
+                write(fd, nkmix.midi.led(c, m))?
+            }
+        } else {
+            for b in cfg.buttons {
+                if b.cc != c.to_u64() { continue }
+                write(fd, nkmix.midi.led(c, cc.value > 0))? // lit while held
+                if cc.value > 0 { press(b) }
+            }
+        }
+    }
+    for i in 0..std.num.min(n, 8) {
+        if faders[i] is .Some(v) { set_level(cfg, mut st, i, nkmix.mixer.percent(v)) }
+    }
+}
+
+/// Reads whatever arrived within `timeout_ns` into events; false once the device is gone.
+fn read_events(raw: i32, mut p: nkmix.midi.Parser, mut events: Vec<nkmix.midi.Event>, timeout_ns: u64) -> bool needs { std.os.Libc } fails { std.sys.IoError } {
+    let buf = std.bytes.Bytes.new()
+    let n = try {
+        std.sys.read_fd_within(raw, "nanoKONTROL2", mut buf, timeout_ns, true)?
+    } catch {
+        std.sys.IoError { kind: .TimedOut, .. } => return true,
+        _ => ?,
+    }
+    if n == 0 { return false }
+    p.feed(buf.view_of(), mut events)
+    true
+}
+
+/// One connection to the controller, until it is unplugged or fails.
+fn session(cfg: nkmix.mixer.Config, mut st: State, path: str) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Clock, std.os.Libc } fails { std.sys.IoError, std.os.Errno } {
+    let fd = std.sys.Fs.open(path, .ReadWrite)?
+    defer std.sys.Fs.close_quiet(move fd)
+    let raw = fd.borrow().raw_fd()
+    log("connected: $path")
+    let p = nkmix.midi.Parser {}
+
+    // LEDs under host control: ask for the scene, send it back with LED mode = external
+    write(fd, nkmix.midi.dump_request())?
+    let leds = false
+    let timer = std.time.Timer.start()
+    while !leds && timer.elapsed_ms() < 2000 {
+        let events: Vec<nkmix.midi.Event> = []
+        if !read_events(raw, mut p, mut events, 200_000_000)? { return }
+        for e in events {
+            if e is .Sysex { bytes } {
+                if nkmix.midi.with_host_leds(bytes.view_of()) is .Some(msg) {
+                    write(fd, msg)?
+                    leds = true
+                }
+            }
+        }
+    }
+    log(if leds { "LEDs under host control" } else { "no scene dump; LEDs stay in the controller's own mode" })
+    for b in cfg.buttons { write(fd, nkmix.midi.led(b.cc.to_u8(), false))? }
+    st.known = Set.new() // re-apply channel state to every stream after a reconnect
+
+    let last_poll = std.time.Timer.start()
+    poll(cfg, mut st, fd)?
+    while true {
+        let events: Vec<nkmix.midi.Event> = []
+        if !read_events(raw, mut p, mut events, 30_000_000)? {
+            log("controller gone")
+            return
+        }
+        // let a sweep finish arriving before acting on it
+        if !events.is_empty() { let _ = read_events(raw, mut p, mut events, 0)? }
+        if !events.is_empty() { handle(cfg, mut st, fd, events)? }
+        if last_poll.elapsed_ms() >= POLL_MS {
+            last_poll = std.time.Timer.start()
+            poll(cfg, mut st, fd)?
+        }
+    }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    provide { std.sys.Host, std.os.Libc } {
+        let args = std.os.args()
+        if args.len() < 1 {
+            log("usage: nkmix CONFIG.json")
+            return
+        }
+        let cfg = std.json.decode<nkmix.mixer.Config>(std.sys.Fs.read_text(args[0])?)?
+        let n = cfg.channels.len()
+        let st = State { level: Vec.filled(n, .None), muted: Vec.filled(n, false), known: Set.new(), streams: [] }
+        while true {
+            let found = try {
+                nkmix.midi.find_device()?
+            } catch {
+                std.sys.IoError { kind, path } => {
+                    log("looking for the controller: $kind on $path")
+                    .None
+                },
+            }
+            let .Some(path) = found else {
+                std.time.sleep(std.time.seconds(3))
+                continue
+            }
+            try {
+                session(cfg, mut st, path)?
+            } catch {
+                std.sys.IoError { kind, path } => log("controller: $kind on $path"),
+                std.os.Errno { .. } => log("controller: write failed"),
+            }
+            std.time.sleep(std.time.seconds(2))
+        }
+    }
+}

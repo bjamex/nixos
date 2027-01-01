@@ -1,0 +1,154 @@
+namespace nkmix.midi
+
+/// /dev/snd/midiC<n>D0 of the ALSA card whose id is nanoKONTROL2; `.None` when it is not plugged in.
+pub fn find_device() -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    for e in std.sys.Fs.list("/proc/asound")? {
+        let n = e.name
+        if !n.starts_with("card") { continue }
+        let id = std.sys.Fs.read_text("/proc/asound/$n/id") ?? ""
+        if id.trim() == "nanoKONTROL2" {
+            return .Some("/dev/snd/midiC${n[4..n.len()]}D0")
+        }
+    }
+    .None
+}
+
+/// A control change on MIDI channel 1.
+@derive(Copy, Eq, Show)
+pub struct Cc { control: u8, value: u8 }
+
+pub enum Event {
+    Control { cc: Cc },
+    /// A whole SysEx message without its F0/F7.
+    Sysex { bytes: Vec<u8> },
+}
+
+/// MIDI byte-stream parser: running status, realtime bytes skipped, SysEx kept whole.
+pub struct Parser {
+    status: u8 = 0,
+    data: Vec<u8> = [],
+    sysex: Vec<u8> = [],
+    in_sysex: bool = false,
+}
+
+pub fn Parser.feed(mut p: Parser, bytes: [u8], mut out: Vec<Event>) {
+    for b in bytes {
+        if p.in_sysex {
+            if b == 0xF7 {
+                p.in_sysex = false
+                out.push(.Sysex { bytes: std.mem.take(mut p.sysex) })
+            } else if b < 0x80 {
+                p.sysex.push(b)
+            } else if b < 0xF8 {
+                // a status byte cuts the message short: drop it
+                p.in_sysex = false
+                p.sysex.clear()
+            }
+            continue
+        }
+        if b == 0xF0 {
+            p.in_sysex = true
+            p.sysex.clear()
+            continue
+        }
+        if b >= 0xF8 { continue }
+        if b >= 0x80 {
+            p.status = b
+            p.data.clear()
+            continue
+        }
+        if p.status == 0 { continue }
+        p.data.push(b)
+        let kind = p.status & 0xF0
+        let need: u64 = if kind == 0xC0 || kind == 0xD0 { 1 } else { 2 }
+        if p.data.len() == need {
+            if p.status == 0xB0 {
+                out.push(.Control { cc: Cc { control: p.data[0], value: p.data[1] } })
+            }
+            p.data.clear()
+        }
+    }
+}
+
+/// Korg's 8-to-7 packing: each group is an MSB byte, then up to 7 data bytes.
+pub fn unpack7(enc: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    let i: u64 = 0
+    while i < enc.len() {
+        let msb = enc[i].to_u64()
+        let j: u64 = 1
+        while j < 8 && i + j < enc.len() {
+            let b = enc[i + j]
+            if ((msb >> (j - 1)) & 1) == 1 { out.push(b | 0x80) } else { out.push(b) }
+            j = j + 1
+        }
+        i = i + 8
+    }
+    out
+}
+
+pub fn pack7(data: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    let i: u64 = 0
+    while i < data.len() {
+        let end = std.num.min(i + 7, data.len())
+        let msb: u64 = 0
+        for j in i..end {
+            if data[j] >= 0x80 { msb = msb | (1u64 << (j - i)) }
+        }
+        out.push(msb.to_u8())
+        for j in i..end { out.push(data[j] & 0x7F) }
+        i = i + 7
+    }
+    out
+}
+
+/// "Current scene data dump request", global MIDI channel 1.
+pub fn dump_request() -> Vec<u8> {
+    [0xF0, 0x42, 0x40, 0x00, 0x01, 0x13, 0x00, 0x1F, 0x10, 0x00, 0xF7]
+}
+
+fn dump_header() -> Vec<u8> {
+    [0x42, 0x40, 0x00, 0x01, 0x13, 0x00, 0x7F, 0x7F, 0x02, 0x03, 0x05, 0x40]
+}
+
+/// The scene dump `sysex` sent back with LED mode set to host control ("external"), as a whole
+/// message; `.None` when `sysex` is not a scene dump. Sent without a write request, so the
+/// controller forgets it when unplugged.
+pub fn with_host_leds(sysex: [u8]) -> Option<Vec<u8>> {
+    let h = dump_header()
+    if sysex.len() <= h.len() { return .None }
+    for k in 0..h.len() {
+        if sysex[k] != h[k] { return .None }
+    }
+    let scene = unpack7(sysex[h.len()..sysex.len()])
+    if scene.len() < 3 { return .None }
+    scene[2] = 1 // LED mode: 0 internal, 1 external
+    let msg: Vec<u8> = [0xF0]
+    for b in h { msg.push(b) }
+    for b in pack7(scene.view_of()) { msg.push(b) }
+    msg.push(0xF7)
+    .Some(msg)
+}
+
+pub fn led(control: u8, on: bool) -> Vec<u8> {
+    [0xB0, control, if on { 127 } else { 0 }]
+}
+
+test "parser: control changes, running status, sysex" {
+    let p = Parser {}
+    let out: Vec<Event> = []
+    let bytes: Vec<u8> = [0xB0, 0x00, 0x40, 0x01, 0x7F, 0xF8, 0xF0, 0x42, 0x40, 0xF7, 0xB0, 0x30, 0x7F]
+    p.feed(bytes.view_of(), mut out)
+    assert out.len() == 4
+    if out[0] is .Control { cc } { assert cc.control == 0 && cc.value == 0x40 } else { assert false }
+    if out[1] is .Control { cc } { assert cc.control == 1 && cc.value == 0x7F } else { assert false }
+    if out[2] is .Sysex { bytes } { assert bytes.len() == 2 } else { assert false }
+    if out[3] is .Control { cc } { assert cc.control == 0x30 } else { assert false }
+}
+
+test "pack7 undoes unpack7" {
+    let data: Vec<u8> = [0x00, 0x80, 0x7F, 0xFF, 0x10, 0x01, 0x02, 0x83, 0x04]
+    let back = unpack7(pack7(data.view_of()).view_of())
+    assert back == data
+}

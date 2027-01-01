@@ -1,0 +1,7 @@
+Package {
+    name: "nkmix"
+    version: "0.1.0"
+    entry: "nkmix.main"
+    // std.os.Libc: timed reads on the raw MIDI device (std.sys.read_fd_within)
+    ffi: Ffi {}
+}

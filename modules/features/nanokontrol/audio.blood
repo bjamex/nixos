@@ -1,0 +1,109 @@
+namespace nkmix.audio
+
+/// A playback stream from `pw-dump`.
+@derive(Show)
+pub struct Stream { id: u64, app: str, binary: str, muted: bool }
+
+/// The playback streams (`Stream/Output/Audio` nodes) in a `pw-dump` document.
+pub fn parse_streams(doc: [u8]) -> Vec<Stream> fails { std.json.Bad } {
+    let out: Vec<Stream> = []
+    let arr = std.json.Cursor.new(doc)
+    while true {
+        let .Some(o) = arr.next_elem()? else { break }
+        if o.str_or("type", "")? != "PipeWire:Interface:Node" { continue }
+        let .Some(info) = o.opt_field("info")? else { continue }
+        let .Some(props) = info.opt_field("props")? else { continue }
+        if props.str_or("media.class", "")? != "Stream/Output/Audio" { continue }
+        out.push(Stream {
+            id: o.u64_or("id", 0)?,
+            app: props.str_or("application.name", "")?,
+            binary: props.str_or("application.process.binary", "")?,
+            muted: props_mute(info)?,
+        })
+    }
+    out
+}
+
+/// info.params.Props[0].mute
+fn props_mute(info: std.json.Cursor) -> bool fails { std.json.Bad } {
+    let .Some(params) = info.opt_field("params")? else { return false }
+    let .Some(list) = params.opt_field("Props")? else { return false }
+    let l = list
+    let .Some(first) = l.next_elem()? else { return false }
+    first.bool_or("mute", false)?
+}
+
+/// Runs argv[0] with the rest as arguments; true when it exits 0. A nonzero exit is an answer
+/// (pkill found nothing); a program that can't start is logged.
+pub fn run(argv: [str]) -> bool needs { std.sys.Process, std.sys.Stdio } {
+    if argv.is_empty() { return false }
+    let cmd = std.sys.command(argv[0])
+    for k in 1..argv.len() { std.sys.arg(mut cmd, argv[k]) }
+    try {
+        let _ = std.sys.Process.run(cmd)?
+        true
+    } catch {
+        std.sys.Nonzero { .. } => false,
+        std.sys.IoError { kind, .. } => {
+            std.sys.Stdio.eprintln("cannot run ${argv[0]}: $kind")
+            false
+        },
+    }
+}
+
+/// stdout of argv; `.None` when it fails (logged unless it merely exited nonzero).
+pub fn output(argv: [str]) -> Option<str> needs { std.sys.Process, std.sys.Stdio } {
+    let cmd = std.sys.command(argv[0])
+    for k in 1..argv.len() { std.sys.arg(mut cmd, argv[k]) }
+    try {
+        .Some(std.sys.Process.run(cmd)?.stdout)
+    } catch {
+        std.sys.Nonzero { .. } => .None,
+        std.sys.IoError { kind, .. } => {
+            std.sys.Stdio.eprintln("cannot run ${argv[0]}: $kind")
+            .None
+        },
+    }
+}
+
+/// The current playback streams; `.None` when pw-dump failed or printed something unreadable,
+/// so the caller keeps what it had.
+pub fn streams() -> Option<Vec<Stream>> needs { std.sys.Process, std.sys.Stdio } {
+    let .Some(out) = output(["pw-dump"]) else { return .None }
+    let doc = std.bytes.of_str(out)
+    try {
+        .Some(parse_streams(doc.view_of())?)
+    } catch {
+        std.json.Bad { .. } => {
+            std.sys.Stdio.eprintln("pw-dump: unreadable JSON")
+            .None
+        },
+    }
+}
+
+/// `@DEFAULT_AUDIO_SINK@` or `@DEFAULT_AUDIO_SOURCE@` for a "sink"/"source" channel.
+pub fn device_target(kind: str) -> str {
+    if kind == "sink" { "@DEFAULT_AUDIO_SINK@" } else { "@DEFAULT_AUDIO_SOURCE@" }
+}
+
+pub fn device_muted(kind: str) -> bool needs { std.sys.Process, std.sys.Stdio } {
+    let .Some(out) = output(["wpctl", "get-volume", device_target(kind)]) else { return false }
+    out.contains("[MUTED]")
+}
+
+test "parse_streams keeps playback streams and their mute" {
+    let doc = std.bytes.of_str(r#"[
+      {"id": 44, "type": "PipeWire:Interface:Node", "info": {"props": {"media.class": "Audio/Sink"}}},
+      {"id": 144, "type": "PipeWire:Interface:Node", "info": {
+        "props": {"media.class": "Stream/Output/Audio", "application.name": "WEBRTC VoiceEngine",
+                  "application.process.binary": "Discord"},
+        "params": {"Props": [{"volume": 1.0, "mute": true}]}}},
+      {"id": 7, "type": "PipeWire:Interface:Metadata", "props": {}},
+      {"id": 164, "type": "PipeWire:Interface:Node", "info": {
+        "props": {"media.class": "Stream/Output/Audio", "application.name": "World of Warcraft"}}}
+    ]"#)
+    let s = parse_streams(doc.view_of())?
+    assert s.len() == 2
+    assert s[0].id == 144 && s[0].binary == "Discord" && s[0].muted
+    assert s[1].app == "World of Warcraft" && !s[1].muted
+}

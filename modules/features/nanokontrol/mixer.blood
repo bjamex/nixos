@@ -1,0 +1,53 @@
+namespace nkmix.mixer
+
+/// One fader strip. kind: "sink"/"source" (the default output/input device) or "apps" (every
+/// playback stream whose application name or binary contains one of `apps`; `rest` also takes
+/// the streams no other channel claims).
+@derive(std.Json, Show)
+pub struct Channel { name: str, kind: str, apps: Vec<str>, rest: bool }
+
+/// A transport button: CC number and the command it runs ("@replay-save" is built in).
+@derive(std.Json, Show)
+pub struct Button { cc: u64, run: Vec<str> }
+
+@derive(std.Json, Show)
+pub struct Config { channels: Vec<Channel>, buttons: Vec<Button> }
+
+pub fn claims(ch: Channel, s: nkmix.audio.Stream) -> bool {
+    let hay = std.text.ascii_lower_str("${s.app} ${s.binary}")
+    for m in ch.apps {
+        if hay.contains(std.text.ascii_lower_str(m)) { return true }
+    }
+    false
+}
+
+/// Which channel a stream belongs to: the first "apps" channel that claims it, else the `rest` one.
+pub fn owner(chans: [Channel], s: nkmix.audio.Stream) -> Option<u64> {
+    for i in 0..chans.len() {
+        if chans[i].kind == "apps" && claims(chans[i], s) { return .Some(i) }
+    }
+    for i in 0..chans.len() {
+        if chans[i].kind == "apps" && chans[i].rest { return .Some(i) }
+    }
+    .None
+}
+
+/// Fader 0..127 as a wpctl percentage 0..100.
+pub fn percent(value: u8) -> u64 {
+    value.to_u64() * 100 / 127
+}
+
+test "owner: named channel first, then the catch-all" {
+    let chans: Vec<Channel> = [
+        Channel { name: "Master", kind: "sink", apps: [], rest: false },
+        Channel { name: "Discord", kind: "apps", apps: ["discord"], rest: false },
+        Channel { name: "Game", kind: "apps", apps: ["wine"], rest: true },
+    ]
+    let d = nkmix.audio.Stream { id: 1, app: "WEBRTC VoiceEngine", binary: "Discord", muted: false }
+    let w = nkmix.audio.Stream { id: 2, app: "World of Warcraft", binary: "wine64-preloader", muted: false }
+    let x = nkmix.audio.Stream { id: 3, app: "pw-play", binary: "", muted: false }
+    assert owner(chans.view_of(), d) == .Some(1)
+    assert owner(chans.view_of(), w) == .Some(2)
+    assert owner(chans.view_of(), x) == .Some(2)
+    assert percent(127) == 100 && percent(0) == 0
+}
