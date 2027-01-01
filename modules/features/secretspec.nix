@@ -134,10 +134,26 @@
               ${lib.concatStringsSep "\n" (
                 lib.mapAttrsToList (n: v: "export ${n}=${lib.escapeShellArg v}") cfg.providerEnvironment
               )}
+              # NUL-separated, so a value can't pass itself off as the next
+              # variable. An EnvironmentFile holds one line per variable: a
+              # multi-line value (a PEM) would silently keep only its first
+              # line, so refuse it instead.
+              out=${opts.envFile}.tmp
+              trap 'rm -f "$out"' EXIT
+              : >"$out"
               ${pkgs.secretspec}/bin/secretspec run --provider ${lib.escapeShellArg cfg.provider} -- \
-                ${pkgs.coreutils}/bin/printenv \
-                | ${pkgs.gnugrep}/bin/grep -E ${lib.escapeShellArg "^${opts.prefix}[A-Za-z0-9_]*="} \
-                > ${opts.envFile}
+                ${pkgs.coreutils}/bin/env -0 |
+                while IFS= read -r -d "" kv; do
+                  name=''${kv%%=*}
+                  [[ $name =~ ^${opts.prefix}[A-Za-z0-9_]*$ ]] || continue
+                  value=''${kv#*=}
+                  if [[ $value == *$'\n'* ]]; then
+                    echo "secretspec: $name for ${unit} spans several lines; an EnvironmentFile can't hold that" >&2
+                    exit 1
+                  fi
+                  printf '%s=%s\n' "$name" "$value" >>"$out"
+                done
+              mv "$out" ${opts.envFile}
             '';
           in
           lib.nameValuePair "secretspec-${unit}" {
@@ -153,6 +169,11 @@
             # missing.
             before = [ "${unit}.service" ];
             requiredBy = [ "${unit}.service" ];
+            # RemainAfterExit keeps this "active" after one run, so without
+            # partOf a `systemctl restart ${unit}` (say after `secretspec set`)
+            # reused the old env file. partOf restarts this with the unit, and
+            # `before` still runs it first.
+            partOf = [ "${unit}.service" ];
             serviceConfig = {
               Type = "oneshot";
               RemainAfterExit = true;
