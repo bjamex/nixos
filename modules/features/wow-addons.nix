@@ -7,9 +7,15 @@
 #
 # Per suite it remembers the installed release tag and the exact folders that
 # release unpacked (~/.local/state/wow-addon-update/<suite>.{tag,folders}).
-# An update removes those folders, then moves the new ones in, so a release
-# that renames or drops folders (Polestar 0.3.0 did) leaves nothing stale and
-# no other addon is touched. Delete a suite's .tag file to force a reinstall.
+# An update moves the new folders in, then removes the old ones the release
+# dropped, so a release that renames or drops folders (Polestar 0.3.0 did)
+# leaves nothing stale and no other addon is touched. Delete a suite's .tag
+# file to force a reinstall.
+#
+# A release that can't be installed as published (no matching asset, a
+# checksum mismatch, an odd zip, no Forever TOC left) keeps the installed copy
+# and notifies once (<suite>.broken); only network failures retry, every
+# 30 min, with a notification once they've failed for about 3 hours.
 #
 # If WoW is running it waits for the game to close and installs then, so
 # files never change under a live client. Logs:
@@ -168,10 +174,22 @@
           # Folders a release added: a running client only discovers addon
           # folders at startup, so these need a restart rather than /reload.
           added=()
-          # A network or unpack failure skips just that suite (its installed
-          # folders are only touched after a clean download), and the run then
-          # exits non-zero so Restart= tries again in 30 min.
+          # A network failure skips just that suite (its installed folders are
+          # only touched after a clean download), and the run then exits
+          # non-zero so Restart= tries again in 30 min.
           failed=()
+          # A release that can't be installed as published (no matching
+          # asset, a bad checksum, an odd zip, no Forever TOC) won't fix
+          # itself in 30 min: skip the suite, keep what's installed, and say
+          # so once per release instead of retrying.
+          broken=()
+          broke() {
+            echo "$1: $2"
+            if [ "$(cat "$state/$1.broken" 2>/dev/null)" != "$tag" ]; then
+              echo "$tag" >"$state/$1.broken"
+              broken+=("$1 $tag: $2")
+            fi
+          }
 
           for entry in ${lib.escapeShellArgs suites}; do
             IFS='|' read -r suite repo prefix assetRe allowPre <<<"$entry"
@@ -222,11 +240,15 @@
             url=$(jq -r --arg re "$assetRe" \
               '[.assets[] | select(.name | test($re))][0].url' <<<"$release")
             if [ "$url" = "null" ]; then
-              echo "$suite: $tag has no asset matching $assetRe, skipping"
+              broke "$suite" "no asset matching $assetRe"
               continue
             fi
             asset=$(jq -r --arg re "$assetRe" \
               '[.assets[] | select(.name | test($re))][0].name' <<<"$release")
+            # GitHub publishes each asset's sha256 as "digest" (CurseForge's
+            # site API has nothing equivalent, so those go unchecked).
+            digest=$(jq -r --arg re "$assetRe" \
+              '[.assets[] | select(.name | test($re))][0].digest // ""' <<<"$release")
             echo "$suite: updating to $tag ($asset)"
 
             work="$tmp/$suite"
@@ -237,12 +259,23 @@
               continue
             fi
 
+            case "$digest" in
+              sha256:*)
+                if [ "$(sha256sum "$work/$asset" | cut -d' ' -f1)" != "''${digest#sha256:}" ]; then
+                  broke "$suite" "$asset doesn't match GitHub's sha256, not installing it"
+                  continue
+                fi
+                ;;
+            esac
             sums=$(jq -r '[.assets[] | select(.name == "SHA256SUMS")][0].url' <<<"$release")
             if [ "$sums" != "null" ]; then
-              if ! curl -fsSL --retry 3 -H 'Accept: application/octet-stream' -o "$work/SHA256SUMS" "$sums" ||
-                ! (cd "$work" && sha256sum -c --ignore-missing SHA256SUMS); then
-                echo "$suite: checksum missing or wrong, skipping"
+              if ! curl -fsSL --retry 3 -H 'Accept: application/octet-stream' -o "$work/SHA256SUMS" "$sums"; then
+                echo "$suite: couldn't fetch SHA256SUMS, skipping"
                 failed+=("$suite")
+                continue
+              fi
+              if ! (cd "$work" && sha256sum -c --ignore-missing SHA256SUMS); then
+                broke "$suite" "$asset fails its SHA256SUMS, not installing it"
                 continue
               fi
             fi
@@ -252,43 +285,67 @@
             rc=0
             unzip -q "$work/$asset" -d "$work/x" || rc=$?
             if [ "$rc" -gt 1 ]; then
-              echo "$suite: couldn't unpack $asset, skipping"
-              failed+=("$suite")
+              broke "$suite" "couldn't unpack $asset"
               continue
             fi
-            # Every top-level entry must be a real addon folder; refuse
-            # anything else rather than spraying files into AddOns.
-            for d in "$work/x"/*; do
-              if [ ! -d "$d" ] || ! has_toc "$d"; then
-                echo "$suite: unexpected '$(basename "$d")' in $asset, skipping suite"
-                continue 2
+            # Every top-level entry must be a real addon folder (not a
+            # symlink); refuse anything else rather than spraying files into
+            # AddOns.
+            shopt -s nullglob dotglob
+            entries=("$work/x"/*)
+            shopt -u nullglob dotglob
+            odd=""
+            for d in "''${entries[@]}"; do
+              if [ -L "$d" ] || [ ! -d "$d" ] || ! has_toc "$d"; then
+                odd=$(basename "$d")
+                break
               fi
             done
+            if [ -n "$odd" ]; then
+              broke "$suite" "unexpected '$odd' in $asset, not installing it"
+              continue
+            fi
 
             # Multi-flavour zips (DBM ships every expansion's modules) carry
-            # folders the Forever client never loads; leave those out.
-            for d in "$work/x"/*; do
-              if ! grep -qsE '^## Interface:.*16001' "$d"/*.toc; then
+            # folders the Forever client never loads; leave those out. Any
+            # 16xxx interface counts, so a Forever patch bumping 16001 to
+            # 16002 doesn't make every folder look foreign.
+            keep=()
+            for d in "''${entries[@]}"; do
+              if grep -qsE '^## Interface:.*\b16[0-9]{3}\b' "$d"/*.toc; then
+                keep+=("$d")
+              else
                 echo "$suite: leaving out $(basename "$d") (no Forever TOC)"
-                rm -rf "$d"
               fi
             done
-
-            if [ -f "$state/$suite.folders" ]; then
-              while IFS= read -r old; do
-                [ -n "$old" ] && rm -rf "''${addons:?}/$old"
-              done <"$state/$suite.folders"
+            # Nothing left means the release (or our TOC test) is wrong, not
+            # that the suite should be uninstalled: keep what's there.
+            if [ ''${#keep[@]} -eq 0 ]; then
+              broke "$suite" "no folder in $asset has a Forever TOC, keeping the installed copy"
+              continue
             fi
+
+            # Swap: move the new folders in first, then remove old folders
+            # the new release dropped, so a failure part-way never leaves
+            # the suite missing.
             : >"$work/folders"
-            for d in "$work/x"/*; do
+            for d in "''${keep[@]}"; do
               name=$(basename "$d")
               grep -qsxF "$name" "$state/$suite.folders" || added+=("$name")
               rm -rf "''${addons:?}/$name"
               mv "$d" "$addons/$name"
               echo "$name" >>"$work/folders"
             done
+            if [ -f "$state/$suite.folders" ]; then
+              while IFS= read -r old; do
+                if [ -n "$old" ] && ! grep -qsxF "$old" "$work/folders"; then
+                  rm -rf "''${addons:?}/$old"
+                fi
+              done <"$state/$suite.folders"
+            fi
             mv "$work/folders" "$state/$suite.folders"
             echo "$tag" >"$state/$suite.tag"
+            rm -f "$state/$suite.broken"
             rm -rf "$work"
             updated+=("$suite ''${tag##*/}")
           done
@@ -320,10 +377,24 @@
               notify-send -a "WoW addons" "WoW addons updated: /reload to load" "$body" || true
             fi
           fi
+          if [ ''${#broken[@]} -gt 0 ]; then
+            printf -v body '%s\n' "''${broken[@]}"
+            notify-send -a "WoW addons" "WoW addon release skipped" \
+              "$body(kept the installed version; it'll be retried when a new release appears)" || true
+          fi
+          # Network failures retry every 30 min (Restart=); say so once they've
+          # kept failing for about 3 hours rather than staying silent.
           if [ ''${#failed[@]} -gt 0 ]; then
             echo "Failed this run: ''${failed[*]}"
+            n=$(( $(cat "$state/fail-count" 2>/dev/null || echo 0) + 1 ))
+            echo "$n" >"$state/fail-count"
+            if [ "$n" -eq 6 ]; then
+              notify-send -a "WoW addons" "WoW addon updates keep failing" \
+                "''${failed[*]}: journalctl --user -u wow-addon-update" || true
+            fi
             exit 1
           fi
+          rm -f "$state/fail-count"
         '';
       };
     in
@@ -332,10 +403,15 @@
 
       systemd.user.services.wow-addon-update = {
         description = "Update WoW Forever addons from GitHub releases";
+        unitConfig = {
+          StartLimitIntervalSec = "12h";
+          StartLimitBurst = 8;
+        };
         serviceConfig = {
           Type = "oneshot";
           ExecStart = lib.getExe updater;
-          # A failed download or API call: try again in 30 min.
+          # A failed download or API call: try again in 30 min, up to 8
+          # times in 12 h, after which the daily timer picks it up again.
           Restart = "on-failure";
           RestartSec = "30min";
           # Waiting for WoW to close can take all evening.
