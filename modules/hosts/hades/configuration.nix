@@ -27,9 +27,9 @@
       networking.hostName = "hades";
       networking.firewall.enable = true;
 
-      # Headless server — no local console once deployed, so SSH stays on
-      # (styx/void disable it since they're reachable in person + Tailscale).
-      # Port 22 is opened by the openFirewall default.
+      # Headless server — no local console once deployed, so SSH is open on
+      # every interface (styx/void open it on tailscale0 alone, see
+      # desktop-ssh.nix). Port 22 is opened by the openFirewall default.
       services.openssh = {
         enable = true;
         settings = {

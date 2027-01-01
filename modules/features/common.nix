@@ -34,6 +34,7 @@
 
         # Network & sync
         self.nixosModules.tailscale
+        self.nixosModules.desktop-ssh # styx <-> void over Tailscale
         self.nixosModules.smb
         self.nixosModules.insync
 
@@ -74,8 +75,6 @@
         # uses, and a classic spoofing target on public Wi-Fi (void).
         settings.Resolve.LLMNR = false;
       };
-      # Desktops are reachable in person + over Tailscale; no SSH daemon.
-      services.openssh.enable = false;
 
       # --- Locale & Time ---
       time.timeZone = "Australia/Brisbane";
