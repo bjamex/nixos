@@ -130,11 +130,33 @@
       # reachable from Tailscale or anywhere else.
       networking.firewall.extraCommands = ''
         iptables -A nixos-fw -s 192.168.0.0/24 -p tcp --dport 33737 -j nixos-fw-accept
+        iptables -A nixos-fw -s 192.168.0.0/24 -p tcp -m multiport --dports 47984,47989,47990,48010 -j nixos-fw-accept
+        iptables -A nixos-fw -s 192.168.0.0/24 -p udp -m multiport --dports 47998:48000,48002,48010 -j nixos-fw-accept
       '';
 
       # --- Streaming ---
+      # Sunshine's own openFirewall opens every interface (void's Wi-Fi on
+      # public networks included). Its ports go to the home subnet (the
+      # Sunshine lines in extraCommands above) and the tailnet only.
+      networking.firewall.interfaces.tailscale0 = {
+        allowedTCPPorts = [
+          47984
+          47989
+          47990
+          48010
+        ];
+        allowedUDPPortRanges = [
+          {
+            from = 47998;
+            to = 48000;
+          }
+        ];
+        allowedUDPPorts = [
+          48002
+          48010
+        ];
+      };
       services.sunshine = {
-        openFirewall = true;
         enable = true;
         autoStart = true;
         capSysAdmin = true;
